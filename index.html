@@ -13312,7 +13312,7 @@ function washStart() {
   Object.assign(wash, { on: true, phase: 'soap', foam: new Set(), bubbles: [], drops: [], faceRub: 0, doneAt: 0, face: null });
   washMasks(); $('washHint').textContent = '손가락으로 문질러서 거품을 내 줘'; $('washQuick').hidden = false;
   setTimeout(() => washSay(ml('washHair')), 300);
-  requestAnimationFrame(washLoop);
+  const tk = wash.tok = (wash.tok || 0) + 1; requestAnimationFrame(n => washLoop(n, tk));
 }
 function washStop() { wash.on = false; }
 function washSay(t) { const h = $('washHint'); if (h) h.textContent = '“' + t + '”'; wash.lineAt = performance.now(); }
@@ -13353,7 +13353,8 @@ function washFinish() {
   [784, 988, 1175, 1568].forEach((f, i) => beep(f, 0.07, 'triangle', 0.04, i * 0.09));
   setTimeout(() => { if (!wash.on) return; washStop(); closeSheets(); startAnim('cheer', 1600); say(ml('washDone'), 2600); for (let i = 0; i < 8; i++) spawn('sparkle', charPos.x + rand(2, 26), charPos.y + rand(0, 24), rand(-6, 6), -rand(6, 12), 900); afterAction(); }, 1600);
 }
-function washLoop(now) {
+function washLoop(now, tk) {
+  if (tk !== wash.tok) return;
   if (!wash.on) return;
   const cv = $('washCv'), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
   const dt = Math.min(0.05, (now - (wash.last || now)) / 1000); wash.last = now;
@@ -13379,7 +13380,7 @@ function washLoop(now) {
   // 샤워기
   if (wash.phase === 'rinse' && wash.ptr) { const p = wash.ptr; x.fillStyle = '#9a9cad'; x.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 4, 5, 2); x.fillRect(Math.round(p.x) + 2, Math.round(p.y) - 7, 1, 4); x.fillStyle = '#5aa9e6'; if (wash.down) for (let i = -1; i <= 1; i++) x.fillRect(Math.round(p.x) + i * 2, Math.round(p.y) - 1 + (Math.floor(now / 90) + i) % 3, 1, 1); }
   if (!document.getElementById('washBack').classList.contains('show')) { wash.on = false; return; }
-  requestAnimationFrame(washLoop);
+  requestAnimationFrame(n => washLoop(n, tk));
 }
 
 // ===================== 업적 더 많이 =====================
@@ -13673,7 +13674,7 @@ function spawnWV(k, X, Y, life = 900) { wvParts.push({ k, x: X, y: Y, vy: -rand(
 function openWorkView() {
   if (!workAway()) return toast('지금은 일하러 안 갔어');
   closeSheets(); Object.assign(WV, { on: true, start: performance.now(), last: 0, sayAt: performance.now() + 900, eatFrom: 0, eatIdx: -1, said: '' }); wvParts = [];
-  track('watchWork'); openSheet('wvBack'); requestAnimationFrame(wvLoop);
+  track('watchWork'); openSheet('wvBack'); const tk = WV.tok = (WV.tok || 0) + 1; requestAnimationFrame(n => wvLoop(n, tk));
 }
 function wvLunchState(now) {
   const w = state.work; if (!w || !w.lunch || !w.lunch.length || w.lunchEaten) return null;
@@ -13689,7 +13690,8 @@ function wvLunchState(now) {
   return { k: w.lunch[i], t: k % 3600 };
 }
 function wvSay(t) { const b = $('wvBubble'); b.textContent = t; b.classList.add('show'); WV.said = t; clearTimeout(WV.sayT); WV.sayT = setTimeout(() => b.classList.remove('show'), 2600); }
-function wvLoop(now) {
+function wvLoop(now, tk) {
+  if (tk !== WV.tok) return;
   if (!WV.on || !$('wvBack').classList.contains('show')) { WV.on = false; return; }
   if (!workAway()) { WV.on = false; closeSheets(); toast('일 끝나고 집에 왔어!'); return; }
   const w = state.work, job = WV_SCENES[w.job] ? w.job : 'rest', S = WV_SCENES[job], t = now - WV.start;
@@ -13713,7 +13715,7 @@ function wvLoop(now) {
   $('wvInfo').textContent = JOB_LABEL[job] + ' · ' + w.name + ' 하는 중 · ' + fmtMin(left) + ' 뒤에 와' + (w.lunch && w.lunch.length ? (w.lunchEaten ? ' · 도시락 다 먹었어' : ' · 도시락 있음') : '');
   $('wvBar').style.width = Math.round((1 - left / total) * 100) + '%';
   $('wvLunch').hidden = !!(w.lunch && w.lunch.length);
-  requestAnimationFrame(wvLoop);
+  requestAnimationFrame(n => wvLoop(n, tk));
 }
 
 // ===================== 0.6.6: 뽑기 가게 (옷 뽑기 · 가구 뽑기) + 테두리 스티커 =====================
@@ -13794,7 +13796,7 @@ const GC = { kind: 'outfit', phase: 'idle', t0: 0, res: null, taps: 0, shake: 0,
   }
 })();
 function openGacha(kind) {
-  closeSheets(); if (kind) GC.kind = kind; GC.on = true; gachaReset(); openSheet('gachaBack'); requestAnimationFrame(gachaLoop);
+  closeSheets(); if (kind) GC.kind = kind; GC.on = true; gachaReset(); openSheet('gachaBack'); const tk = GC.tok = (GC.tok || 0) + 1; requestAnimationFrame(n => gachaLoop(n, tk));
 }
 function gachaReset() {
   Object.assign(GC, { phase: 'idle', res: null, taps: 0, shake: 0, open: 0, color: null });
@@ -13862,7 +13864,8 @@ function gachaCapsule(x, cx, cy, rad, col, open) {
   x.fillStyle = C.d; x.fillRect(cx - rad, cy - open - 1, rad * 2, 1);
   x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(cx - Math.round(rad * 0.5), cy - open - Math.round(rad * 0.6), Math.max(1, Math.round(rad * 0.3)), Math.max(1, Math.round(rad * 0.3)));
 }
-function gachaLoop(now) {
+function gachaLoop(now, tk) {
+  if (tk !== GC.tok) return;
   if (!GC.on || !$('gachaBack').classList.contains('show')) { GC.on = false; return; }
   const cv = $('gachaCv'), x = cv.getContext('2d'), M = GACHA[GC.kind], k = now - GC.t0;
   x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 72);
@@ -13911,7 +13914,7 @@ function gachaLoop(now) {
     }
     if (flash) { x.fillStyle = 'rgba(255,255,255,' + flash + ')'; x.fillRect(0, 0, 64, 72); }
   }
-  requestAnimationFrame(gachaLoop);
+  requestAnimationFrame(n => gachaLoop(n, tk));
 }
 // ---------- 레어·전설: 반짝반짝 + 가지고 놀 때 더 크게 좋아함 ----------
 {
@@ -14351,10 +14354,11 @@ function playEpisode(id, o, sub) {
   const E = EPISODES[id]; if (!E) return;
   closeSheets(); Object.assign(EPV, { on: true, id, t0: performance.now(), last: performance.now(), o: o || {}, li: -1, saved: false }); epParts = [];
   $('epTitle').textContent = '✨ ' + E.title; $('epSub').textContent = sub || '';
-  openSheet('epBack'); requestAnimationFrame(epLoop); track('episode');
+  openSheet('epBack'); const tk = EPV.tok = (EPV.tok || 0) + 1; requestAnimationFrame(n => epLoop(n, tk)); track('episode');
   const s = state; s.episodes = (s.episodes || []).concat(id).filter((v, i, a) => a.indexOf(v) === i);
 }
-function epLoop(now) {
+function epLoop(now, tk) {
+  if (tk !== EPV.tok) return; // 새로 연 장면이 있으면 옛 반복은 멈춘다
   if (!EPV.on || !$('epBack').classList.contains('show')) { EPV.on = false; return; }
   const E = EPISODES[EPV.id], k = Math.min(1, (now - EPV.t0) / EPV.dur), dt = Math.min(0.05, (now - EPV.last) / 1000); EPV.last = now;
   const x = $('epCv').getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, EPW, EPH);
@@ -14367,7 +14371,7 @@ function epLoop(now) {
     try { const u = $('epCv').toDataURL(); if (typeof addToAlbum === 'function' && addToAlbum({ u, t: Date.now(), c: '에피소드: ' + E.title }, 'game')) toast('에피소드 장면을 앨범에 넣었어'); } catch (e) { /* */ }
     afterAction();
   }
-  requestAnimationFrame(epLoop);
+  requestAnimationFrame(n => epLoop(n, tk));
 }
 // 최애 스타일 옷을 처음 입으면 → 에피소드
 {
@@ -14443,7 +14447,7 @@ function fieldGo(id) {
   $('fieldTitle').textContent = f.name; $('fieldPick').hidden = true; $('fieldPlay').hidden = false;
   s.energy = clamp(s.energy - 6); track('outing'); track('out_' + id); afterAction();
   fieldSay(pick(['나들이 가자!!', f.name + ' 왔다~', '어디부터 가 볼까?']));
-  requestAnimationFrame(fieldLoop);
+  const tk = FD.tok = (FD.tok || 0) + 1; requestAnimationFrame(n => fieldLoop(n, tk));
 }
 function fieldSay(t, ms = 2000) { const b = $('fieldBubble'); b.textContent = t; b.classList.add('show'); clearTimeout(FD.sayT); FD.sayT = setTimeout(() => b.classList.remove('show'), ms); }
 function fieldTap(px, py) {
@@ -14483,7 +14487,8 @@ function fieldProp(x, k, X) {
   else if (k === 'house') { epR(x, '#c99a6a', X, Y - 14, 22, 14); x.fillStyle = '#7a4e3a'; x.beginPath(); x.moveTo(X - 3, Y - 14); x.lineTo(X + 11, Y - 24); x.lineTo(X + 25, Y - 14); x.fill(); epR(x, '#ffffff', X - 3, Y - 16, 28, 2); epR(x, '#fff7c2', X + 4, Y - 10, 5, 5); epR(x, '#5c3c29', X + 13, Y - 9, 5, 9); }
   else if (ITEMS[k]) epItem(x, k, X, Y, 16);
 }
-function fieldLoop(now) {
+function fieldLoop(now, tk) {
+  if (tk !== FD.tok) return;
   if (!FD.on || !$('fieldBack').classList.contains('show')) { if (FD.on) fieldEnd(); return; }
   const f = FD.f, dt = Math.min(0.05, (now - FD.last) / 1000); FD.last = now;
   const d = FD.tx - FD.x; if (Math.abs(d) > 0.5) { FD.dir = Math.sign(d); FD.x += Math.sign(d) * Math.min(Math.abs(d), 22 * dt); }
@@ -14505,7 +14510,7 @@ function fieldLoop(now) {
   for (const o of FD.finds) if (!o.got && Math.abs(FD.x + 16 - (o.x + 4)) < 9) fieldGet(o);
   $('fieldHud').textContent = '주운 것 ' + FD.got.length + ' / ' + FD.finds.length + (FD.reward ? '' : ' · 오늘 보상은 다 받았어');
   if (FD.got.length >= FD.finds.length && !FD.allAt) { FD.allAt = now; fieldSay('다 주웠다!! 이제 집에 갈까?', 2600); }
-  requestAnimationFrame(fieldLoop);
+  requestAnimationFrame(n => fieldLoop(n, tk));
 }
 // ---------- 업적 ----------
 {
