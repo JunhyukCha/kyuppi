@@ -9672,7 +9672,7 @@ function sayWeather() {
 // ---------- 특별한 날: 기념일·명절 선물 (해마다 한 번), 우리 집에 온 지 N일 ----------
 const HOLI_GIFT = {
   anniv100: { coin: 300, love: 10, note: '기념일 선물' }, valentine: { coin: 100, food: ['macaron', 'cake'], note: '초콜릿 대신 달달한 거' },
-  whiteDay: { coin: 100, food: ['tanghulu', 'macaron'], note: '사탕 대신 탕후루' }, pepero: { coin: 80, food: ['waffle', 'donut'], note: '빼빼로 대신 과자' },
+  whiteDay: { coin: 100, food: ['tanghulu', 'macaron'], note: '사탕 대신 탕후루' }, pepero: { coin: 80, food: ['waffle', 'donut'], note: '막대과자 대신 과자' },
   newYear: { coin: 150, note: '새해 용돈' }, seollal: { coin: 200, food: ['tteok'], note: '세뱃돈이랑 떡' }, chuseok: { coin: 200, food: ['fruit', 'tangerine'], note: '추석 선물' },
   halloween: { coin: 100, food: ['tanghulu', 'macaron'], note: '사탕 바구니' }, cherry: { coin: 50, food: ['strawberry'], note: '벚꽃 놀이 간식' },
 };
@@ -13451,7 +13451,7 @@ const NEW_SECRETS = [
   SX('newYearDay', '새해 첫 인사', '1월 1일', d => md(d, 1, 1), { eyes: 'happy', mouth: 'smile', blush: true }, { fx: 'heart', lines: ['올해도 잘 부탁해!', '새해에도 같이 있자 {laugh}'] }),
   SX('valentine', '발렌타인', '2월 14일', d => md(d, 2, 14), { eyes: 'shy', mouth: 'smile', blush: 'big' }, { prop: 'giftBox', fx: 'heart', lines: ['초콜릿.. 받아 줄래?', '직접 만든 거야..!'] }),
   SX('whiteDay', '화이트데이', '3월 14일', d => md(d, 3, 14), { eyes: 'happy', mouth: 'open' }, { prop: 'giftBox', fx: 'sparkle', lines: ['사탕 줄 거지?', '화이트데이다 {laugh}'] }),
-  SX('pepero', '빼빼로 데이', '11월 11일', d => md(d, 11, 11), { eyes: 'happy', mouth: 'o', blush: true }, { fx: 'heart', lines: ['빼빼로 게임 할래?', '빼빼로 사 왔어!'] }),
+  SX('pepero', '막대과자 데이', '11월 11일', d => md(d, 11, 11), { eyes: 'happy', mouth: 'o', blush: true }, { fx: 'heart', lines: ['막대과자 게임 할래?', '막대과자 사 왔어!'] }),
   SX('halloween', '할로윈', '10월 31일', d => md(d, 10, 31), { eyes: 'happy', mouth: 'open', arms: 'up' }, { fx: 'excl', lines: ['트릭 오어 트릿!', '간식 안 주면 장난칠 거야!'] }),
   SX('sakura', '벚꽃 엔딩', '4월 낮', (d, h) => d.getMonth() === 3 && h >= 10 && h < 18, { eyes: 'happy', mouth: 'smile' }, { prop: 'sakuraPot', fx: 'sparkle', lines: ['벚꽃 보러 가자!', '꽃잎 떨어지는 거 예쁘다..'] }),
   SX('fullMoon', '보름달 소원', '보름달 뜨는 밤', (d, h) => h >= 20 && h < 24 && fullMoon(d), { eyes: 'blink', mouth: 'smile' }, { fx: 'sparkle', move: 'window', lines: ['보름달이다..|소원 빌자', '달이 엄청 밝아!'] }),
@@ -14517,6 +14517,97 @@ function fieldLoop(now, tk) {
   const A = (id, name, desc, key, n, coin) => ({ id, name, desc, test: () => st(key) >= n, prog: () => Math.min(n, st(key)) + ' / ' + n, coin });
   for (const a of [A('episode1', '추억 한 장면', '에피소드 처음 보기', 'episode', 1, 20), A('episode5', '에피소드 수집가', '에피소드 5번 보기', 'episode', 5, 60), A('outing1', '첫 나들이', '나들이 가기', 'outing', 1, 15), A('outing30', '나들이 대장', '나들이 30번', 'outing', 30, 100), A('fieldFind50', '줍줍 장인', '나들이에서 50개 줍기', 'fieldFind', 50, 80), A('fieldFriend5', '마당발', '나들이 친구 5번 만나기', 'fieldFriend', 5, 50)])
     if (!ACHS.some(x => x.id === a.id)) ACHS.push(a);
+}
+
+// ===================== 0.7.0: 처음 연결 선물 =====================
+// 상대랑 처음 연결되면 두 사람 폰에서 각각 선물을 받는다: 코인 300 · 하트 더듬이(머리) · 연결 기념 액자(벽) · 하트 스티커 2장
+// 한 번만: 연결을 끊었다 다시 해도, 폰을 옮겨도(게임 기록에 받은 날이 남는다) 또 주지 않는다.
+// 앱에서만 (웹 큐삐는 연결 기능이 없다). 하트 더듬이·액자는 이 선물로만 생긴다 (상점·장터·뽑기에 안 나옴)
+const PAIR_APP = typeof KyuppiBridge !== 'undefined';
+const PAIR_GIFT = { coins: 300, head: 'heartBopper', furn: 'pairFrame', stickers: { heart: 2 } };
+const PAIR_ONLY = new Set([PAIR_GIFT.head, PAIR_GIFT.furn]);
+const PAIR_HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function epHeart(x, X, Y, c, sc = 1) {
+  x.fillStyle = c;
+  PAIR_HEART.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') x.fillRect(Math.round(X + i * sc), Math.round(Y + j * sc), sc, sc); });
+  x.fillStyle = '#ffffff'; x.fillRect(Math.round(X + 1 * sc), Math.round(Y + 1 * sc), sc, sc); // 반짝
+}
+if (PAIR_APP) {
+  // 하트 더듬이 머리띠: 머리 위로 하트 두 개가 달랑
+  HEAD_FX.heartBopper = g => {
+    hline(g, 5, 7, 24, 'P');
+    for (const cx of [10, 21]) {
+      for (let y = -2; y <= 4; y++) put(g, cx, y, 'A');
+      hline(g, -6, cx - 2, cx - 1, 'Q'); hline(g, -6, cx + 1, cx + 2, 'Q');
+      hline(g, -5, cx - 2, cx + 2, 'Q'); hline(g, -4, cx - 1, cx + 1, 'Q'); put(g, cx, -3, 'Q');
+      put(g, cx - 1, -5, 'W');
+    }
+  };
+  if (!HEADS.some(h => h.id === PAIR_GIFT.head)) HEADS.push({ id: PAIR_GIFT.head, name: '하트 더듬이', price: 1, pairOnly: true });
+  // 연결 기념 액자: 두 사람이 손잡고, 위에 하트
+  ITEMS.pairFrame = ol([
+    'ZZZZZZZZZZZZZZZ',
+    'ZCCCCPPCPPCCCCZ',
+    'ZCCCCPPPPPCCCCZ',
+    'ZCHHCCPPPCCHHCZ',
+    'ZHSSHCCPCCHSSHZ',
+    'ZHBSHCCCCCHSBHZ',
+    'ZCNNCCCCCCCPPCZ',
+    'ZNNNNSSSSSPPPPZ',
+    'ZCNNCCCCCCCPPCZ',
+    'ZCGGCCCCCCCGGCZ',
+    'ZZZZZZZZZZZZZZZ',
+  ]);
+  if (!FURN.some(f => f.id === PAIR_GIFT.furn)) FURN.push({ id: PAIR_GIFT.furn, name: '연결 기념 액자', slot: 'wallR', price: 1, pairOnly: true });
+  FURN_POS.pairFrame = [48, -31];
+  if (typeof FURN_ACTS !== 'undefined' && typeof S === 'function') FURN_ACTS.pairFrame = S('look', 'hearts', 'under', ['우리 연결된 날 기념이야', '둘이 손잡은 거 귀엽지 {laugh}', '{you}랑 연결돼서 좋아']);
+  // 상점·장터·뽑기에서 빼기: 뽑기 전용 목록에 같이 넣으면 세 곳 다 빠진다 (가진 건 그대로 보임)
+  if (window.GACHA_ONLY_SET) for (const id of PAIR_ONLY) window.GACHA_ONLY_SET.add(id);
+  const lockNote0 = lockNote;
+  lockNote = function (x) { if (x && PAIR_ONLY.has(x.id) && !state.owned.includes(x.id)) return '<small>처음 연결 선물</small>'; return lockNote0.apply(this, arguments); };
+  if (!ACHS.some(a => a.id === 'firstPair')) ACHS.push({ id: 'firstPair', name: '우리 연결됐어', desc: '상대랑 처음 연결하기', test: () => st('pairGift') >= 1, prog: () => Math.min(1, st('pairGift')) + ' / 1', coin: 0 });
+}
+EPISODES.pair = { title: '우리 연결된 날', lines: ['어? 이 반짝이는 건 뭐지..', '연결됐다!!', '이제 둘이 같이 날 키우는 거야', '연결 기념 선물도 왔어!'], draw(x, k, now, o) {
+  epSky(x, '#3b2f5c', '#f7a8c8');
+  for (let i = 0; i < 14; i++) { if ((Math.floor(now / 380) + i) % 5) epR(x, '#fff6c9', (i * 23 + 5) % 64, (i * 11) % 26, 1, 1); }
+  epR(x, '#f6d6e6', 0, 46, 64, 10); epR(x, '#eab7cf', 0, 46, 64, 1);
+  // 양쪽 위에서 하트 두 개가 날아와 옆에서 만나면, 큰 하트가 콩닥콩닥 (말풍선에 안 가리게 캐릭터 옆에)
+  const m = Math.min(1, k / 0.42), e = 1 - Math.pow(1 - m, 2), beat = Math.floor(now / 330) % 2;
+  if (k >= 0.45) { epHeart(x, 37, 17 + beat, '#ff7fa8', 3); if (Math.random() < 0.05) spawnEP('heart', 40 + rand(0, 14), 16); }
+  const happy = k > 0.3;
+  epChar(x, Object.assign({ eyes: happy ? 'happy' : 'dot', mouth: happy ? 'open' : 'o', arms: k > 0.45 ? (Math.floor(now / 260) % 2 ? 'upL' : 'upR') : 'down', blush: happy }, o), 4, 14, 0.9);
+  if (k < 0.45) { epHeart(x, -8 + e * 49, 4 + e * 20 + Math.sin(now / 200), '#ff7fa8'); epHeart(x, 66 - e * 22, 4 + e * 20 - Math.sin(now / 200), '#8fd3ff'); }
+  if (k > 0.72) { epItem(x, 'giftBox', 33, 54, 12); if (Math.random() < 0.2) spawnEP('sparkle', 33 + rand(0, 10), 40); }
+} };
+const pairGiftOff = () => navigator.webdriver && !localStorage.getItem('kyuppi.pairGiftTest'); // 자동 시험(연결 시험들) 중엔 안 준다. 이 선물 시험만 켠다
+function pairGiftReady() {
+  const tut = document.getElementById('tut');
+  return state && !(tut && !tut.hidden) && !document.querySelector('.sheet-back.show') && !(typeof game !== 'undefined' && game.active);
+}
+function givePairGift() {
+  const s = state;
+  if (!PAIR_APP || !window.KYUPPI_PAIRED || s.pairGift || pairGiftOff()) return false;
+  s.pairGift = Date.now();
+  addCoins(PAIR_GIFT.coins);
+  for (const id of PAIR_ONLY) if (!s.owned.includes(id)) s.owned.push(id);
+  s.stickers = s.stickers || {}; for (const [k, n] of Object.entries(PAIR_GIFT.stickers)) s.stickers[k] = (s.stickers[k] || 0) + n;
+  s.headgear = PAIR_GIFT.head;
+  track('pairGift'); save();
+  let pn = ''; try { pn = String(JSON.parse(localStorage.getItem('kyuppi.partnerName') || '""') || ''); } catch (e) { pn = ''; }
+  const sty = t => (typeof styleText === 'function' ? styleText(t) : t);
+  EPISODES.pair.lines = ['어? 이 반짝이는 건 뭐지..', pn ? pn + josa(pn, '이랑', '랑') + ' 연결됐다!!' : '연결됐다!!', '이제 둘이 같이 날 키우는 거야', '연결 기념 선물도 왔어!'].map(sty);
+  playEpisode('pair', { headgear: PAIR_GIFT.head }, '처음 연결 선물: 코인 ' + PAIR_GIFT.coins + ' · 하트 더듬이 · 연결 기념 액자 · 하트 스티커 2장');
+  if (typeof updateUI === 'function') updateUI();
+  return true;
+}
+if (PAIR_APP) {
+  let tries = 0;
+  const tick = () => {
+    if (!window.KYUPPI_PAIRED || (state && state.pairGift) || pairGiftOff() || ++tries > 120) return;
+    if (pairGiftReady()) { givePairGift(); return; }
+    setTimeout(tick, 1500);
+  };
+  setTimeout(tick, 2500);
 }
 
 
