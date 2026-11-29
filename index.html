@@ -86,7 +86,7 @@ img.px { image-rendering: pixelated; image-rendering: crisp-edges; }
   max-width: 86%; width: max-content;
   background: #fff; color: var(--ink); border-radius: 14px; padding: 8px 12px 7px;
   font-size: 16px; line-height: 1.35; text-align: center; word-break: keep-all;
-  box-shadow: 0 2px 0 rgba(58,46,58,.22);
+  filter: drop-shadow(0 2px 0 rgba(58,46,58,.22)); /* 꼬리까지 같이 그림자 (box-shadow는 꼬리에서 끊겨 보였음) */
   opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none;
 }
 .bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -3413,6 +3413,20 @@ const ITEMS = {
     '.OrrrrrrrrO.',
     '..OOOOOOOO..',
   ],
+  energyDrink: [
+    '..OOOO..',
+    '.OggggO.',
+    '.OddddO.',
+    'OVVVVVVO',
+    'OVVMMVVO',
+    'OVVMZVVO',
+    'OVVZZVVO',
+    'OVVZMVVO',
+    'OVVMMVVO',
+    'OVVVVVVO',
+    '.OddddO.',
+    '..OOOO..',
+  ],
   matcha: [
     '.......M....',
     '......M.....',
@@ -5729,6 +5743,7 @@ const LINES = {
   poopClean: ['치워줘서 고마오..', '쟈기 최고야', '미안행.. 고마워 ㅎㅎ', '너무 고마워..', '고마오..'],
   sleepy: ['졸리넹..', '자야겠땅..', '잠이 쏟아진당..', 'zzzz....', '나 잘래', '5분만..', '하암..'],
   sleep: ['쟈기도 잘자', '잘자 ㅎㅎ 내일봐', '나 이제 잘게!', '꿀잠잘수 있을듯', '내꺼도 잘자 ㅎㅎㅎ', '오늘 너무 재밌었당 ㅎㅎㅎ', '꿈에서 만나쟈'],
+  nap: ['낮잠 잘게!', '잠깐만 자고 올게', '조금만 잘게 ㅎㅎ', '꿀낮잠 자야징', '일어나면 놀아줘!', '눈 좀 붙일게..'],
   notSleepy: ['아직 안졸려!', '쟈기는 안졸려..?', '조금만 더 놀쟈'],
   sleeping: ['쿨쿨..', 'zzz...', '웅... 쟈기...', '음냐..', '5분만..'],
   wakeEarly: ['웅...?', '잠만..', '아직 졸려..', '잉... 더 잘래', '5분만..'],
@@ -6167,6 +6182,7 @@ const FOODS = [
   { key: 'pizza', b2: 1, name: '피자', full: 34, fun: 12, energy: 0, price: 80, lines: ['피자다!! 히히', '치즈 쭉쭉'] },
   { key: 'sushi', b2: 1, name: '초밥', full: 30, fun: 12, energy: 0, price: 90, lines: ['초밥!! 히히', '맛있오....'] },
   { key: 'bubbleTea', b2: 1, name: '버블티', full: 10, fun: 12, energy: 6, price: 60, lines: ['버블티 죠아', '쫀득쫀득 히히'] },
+  { key: 'energyDrink', b2: 1, name: '에너지 드링크', full: 3, fun: 4, energy: 35, price: 60, lines: ['에너지 충전!! 번쩍', '기운 난다!!', '눈이 번쩍 떠졌오'] },
   { key: 'sweetPotato', b2: 1, name: '군고구마', full: 22, fun: 10, energy: 0, price: 50, lines: ['군고구마!! 겨울엔 이거지', '뜨끈뜨끈 히히'] },
   { key: 'hotteok', b2: 1, name: '호떡', full: 18, fun: 12, energy: 0, price: 50, lines: ['호떡!! 달달하당', '앗뜨거 히히'] },
   { key: 'samgyeop', b3: 1, name: '삼겹살', full: 38, fun: 12, energy: 0, price: 120, lines: ['삼겹살!! 고기 죠아', '지글지글 히히'] },
@@ -6464,7 +6480,7 @@ function tick(now) {
       if (s.energy >= 100 && !isSleepTime(new Date(t + step))) { s.asleep = false; s.justWoke = true; }
     } else {
       s.full = clamp(s.full - 6 * h);
-      s.fun = clamp(s.fun - 5 * h * roomFx('fun'));
+      s.fun = clamp(s.fun - (typeof funDecay === 'function' ? funDecay(s) : 5) * h * roomFx('fun'));
       s.energy = clamp(s.energy - 4 * h);
       s.clean = clamp(s.clean - (2 + 3 * s.poops) * h * roomFx('clean'));
     }
@@ -6553,7 +6569,9 @@ let scale = 4;
 
 function layout() {
   const wrap = $('screenWrap'), stage = wrap.firstElementChild;
-  const availW = wrap.clientWidth - 20, availH = wrap.clientHeight - 20 - $('quick').offsetHeight - 10 - 2;
+  // 방 틀 두께 (테두리 꾸미기로 바뀐다)
+  const bz = getComputedStyle(document.querySelector('.bezel')), padW = (parseFloat(bz.paddingLeft) || 10) + (parseFloat(bz.paddingRight) || 10), padH = (parseFloat(bz.paddingTop) || 10) + (parseFloat(bz.paddingBottom) || 10);
+  const availW = wrap.clientWidth - padW, availH = wrap.clientHeight - padH - $('quick').offsetHeight - 10 - 2;
   scale = Math.max(2, Math.floor(Math.min(availW / LW, availH / 56)));
   LH = Math.max(56, Math.min(88, Math.floor(availH / scale)));
   applyLayout();
@@ -7566,7 +7584,9 @@ function toggleSleep() {
     for (let i = 0; i < 4; i++) spawn('heart', charPos.x + rand(4, 24), charPos.y + rand(4, 14), rand(-4, 4), -rand(6, 10), 1500);
     return afterAction();
   }
-  say(pick(LINES.sleep), 2600); sfx.tap(); afterAction();
+  // '잘자 내일봐'는 밤에만. 낮엔 낮잠 인사
+  const h = new Date().getHours();
+  say(pick(h >= 20 || h < 6 || !LINES.nap ? LINES.sleep : LINES.nap), 2600); sfx.tap(); afterAction();
 }
 
 function pet() {
@@ -7586,7 +7606,7 @@ function pet() {
     }
     startAnim('pet', 1000); say(pick(LINES.teaseCry), 1800); sfx.tap(); return afterAction();
   }
-  startAnim('pet', 1200);
+  startAnim(s.sulk ? 'pout' : 'pet', 1200); // 삐졌는데 웃으면서 '흥' 하지 않게
   if (now - s.lastPetLove > 8000) { s.lastPetLove = now; addLove(1, true); s.fun = clamp(s.fun + 3); care(); }
   say(s.sulk ? pick(LINES.sulk) : has(4) && Math.random() < 0.25 ? pick(LINES.confess) : pick(LINES.pet), 1800);
   sfx.tap(); afterAction();
@@ -10868,8 +10888,8 @@ function maybeSecret() {
     const found = (s.secrets || []).includes(S.id);
     if (Math.random() > (found ? 0.12 : 0.4)) continue;
     s.secretDay[S.id] = today;
-    startAnim(S.anim, S.ms); if (S.id === 'friday') [659, 784, 880, 1047, 880, 784].forEach((f, i) => beep(f, 0.08, 'square', 0.03, i * 0.25));
-    setTimeout(() => { if (anim.type === S.anim) say(catLine(lineOf(S.line, ['...'])), 3000); }, S.id === 'ramen' || S.id === 'snack' ? 900 : 400);
+    startAnim(S.anim, S.ms, S.anim === 'sx' ? S : null); if (S.id === 'friday') [659, 784, 880, 1047, 880, 784].forEach((f, i) => beep(f, 0.08, 'square', 0.03, i * 0.25));
+    setTimeout(() => { if (anim.type === S.anim) say(catLine(S.lines && typeof ml === 'function' ? ml(S.line, S.lines) : lineOf(S.line, ['...'])), 3000); }, S.id === 'ramen' || S.id === 'snack' ? 900 : 400);
     if (!found) {
       s.secrets = (s.secrets || []).concat(S.id); addCoins(20); track('secret'); dayLog().secrets.push(S.name);
       setTimeout(() => toast('비밀 발견! "' + S.name + '" (비밀 도감 ' + s.secrets.length + ' / ' + SECRETS.length + ') 코인 +20'), 1800);
@@ -11608,7 +11628,8 @@ function giveDrawing() {
 // 벽 액자: 마지막에 그려 준 그림을 작게 (24x18 → 12x9)
 function ensureArtFurn() {
   const s = state, art = (s.myArts || [])[0];
-  if (!FURN.some(f => f.id === 'myArt')) { FURN.push({ id: 'myArt', name: '그림 액자', slot: 'wallR', lv: 1 }); FURN_POS.myArt = [50, -31]; }
+  if (!FURN.some(f => f.id === 'myArt')) { FURN.push({ id: 'myArt', name: '그림 액자', slot: 'wallR', lv: 1 }); FURN_POS.myArt = [47, -31]; }
+  FURN_POS.myArt = [47, -31]; // 오른쪽 끝에 붙어서 화면 밖으로 나가 보였음
   const px = art ? art.px : ''.padEnd(ART_W * ART_H, '.'), rows = ['OOOOOOOOOOOOOO', 'OyyyyyyyyyyyyO'];
   for (let y = 0; y < 9; y++) {
     let r = 'Oy';
@@ -11815,7 +11836,7 @@ function marketFind(id) { for (const [L, cat] of MARKET_CATS()) { const x = L.fi
 function marketLineup() {
   const s = state, wk = weekKey(Date.now());
   if (s.market && s.market.wk === wk && Array.isArray(s.market.ids)) return s.market;
-  const ok = x => x.price && !s.owned.includes(x.id) && inSeason(x);
+  const ok = x => x.price && !s.owned.includes(x.id) && inSeason(x) && !(window.GACHA_ONLY_SET && window.GACHA_ONLY_SET.has(x.id)); // 뽑기 전용은 장터에도 안 나온다
   const all = []; for (const [L, cat] of MARKET_CATS()) for (const x of L) if (ok(x)) all.push(x.id);
   const byHash = a => a.sort((p, q) => hashStr(p + wk) - hashStr(q + wk));
   const ltd = byHash(all.filter(id => MARKET_ONLY.has(id))).slice(0, MARKET_LIMITED);
@@ -12211,13 +12232,26 @@ function kyuppiPose(g, o) {
     if (hair === 'H') for (const x of [10, 15, 21]) for (let y = 13; y <= Math.max(19, longTo - 1); y++) if (out[y][x] === 'H' && (y + x) % 3) out[y][x] = 'd'; // 머리결
   }
   if (o.sit) {
-    const s = {};
+    // 책상다리: 두 줄 내려앉고, 무릎은 양옆으로 벌어지고, 발은 가운데 앞에서 모인다 (바지색·신발색은 원래 그림에서)
+    const s = {}, pc = solid(g[30] && g[30][12]) ? g[30][12] : 'G', sc = solid(g[31] && g[31][12]) ? g[31][12] : 'g';
+    const pd = { G: 'g', N: 'n', C: 'c', H: 'd', P: 'p' }[pc] || pc, shoe = sc === pc || sc === pd ? 'E' : sc;
     for (let y = -HR; y < 32; y++) s[y] = Array(32).fill('.');
-    for (let y = -HR; y <= 28; y++) if (y + 2 < 32) s[y + 2] = out[y].slice();
-    // 접은 다리 (책상다리)
-    const legs = s[31];
-    for (let x = 7; x <= 24; x++) legs[x] = x === 7 || x === 24 ? 'O' : x <= 9 || x >= 22 ? 'g' : 'G';
-    s[30][7] = s[30][7] === '.' ? 'O' : s[30][7]; s[30][24] = s[30][24] === '.' ? 'O' : s[30][24];
+    for (let y = -HR; y <= 27; y++) if (y + 2 < 32) s[y + 2] = out[y].slice();
+    for (let y = 27; y < 32; y++) for (let x = 0; x < 32; x++) if (s[y][x] === 'O' || s[y][x] === 'ʛ') s[y][x] = '.';
+    const L = {   // P 바지, p 바지 그림자, S 신발, o 신발 밑창
+      29: '.....pPPP..............PPPp.....',
+      30: '....pPPPPPPPPPPPPPPPPPPPPPPp....',
+      31: '.....ppPPSSSoPPPPPPoSSSPPpp.....',
+    };
+    for (const [y, r] of Object.entries(L)) [...r].forEach((c, x) => { const v = { P: pc, p: pd, S: shoe, o: 'o' }[c]; if (v) s[y][x] = v; });
+    // 다리 둘레에 외곽선 다시 (머리카락 옆이면 머리색 선)
+    const hairC = c => 'Hhdʜʟ'.includes(c);
+    for (let y = 26; y < 32; y++) for (let x = 0; x < 32; x++) {
+      if (s[y][x] !== '.') continue;
+      let n = null;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const r = s[y + dy], c = r && r[x + dx]; if (c && c !== '.' && c !== 'O' && c !== 'ʛ') { n = n === 'O' ? 'O' : hairC(c) && y < 29 ? 'ʛ' : 'O'; } }
+      if (n) s[y][x] = n;
+    }
     for (let y = -HR; y < 32; y++) out[y] = s[y];
   }
   const res = []; for (let y = 0; y < 32; y++) res[y] = out[y]; for (let y = 1; y <= HR; y++) res[-y] = out[-y];
@@ -12852,6 +12886,1633 @@ function giveKiss() {
   updateUI = function () { const r = updateUI2.apply(this, arguments); const b = $('kissBtn'); if (b) { b.hidden = !kissOk() || !!(state && state.boxed); const im = b.querySelector('img'); if (im && typeof iconURL === 'function') { if (!icons.iconKiss) icons.iconKiss = iconURL('iconKiss', 4); if (im.src !== icons.iconKiss) im.src = icons.iconKiss; } } return r; };
 }
 ACHS.push({ id: 'kiss100', name: '뽀뽀 대장', desc: '뽀뽀 100번', test: () => st('kiss') >= 100, prog: () => Math.min(100, st('kiss')) + ' / 100', coin: 60 });
+
+// ===================== 0.6.5: 기분 변화 · 방 테두리 꾸미기 · 사용법 · 반려동물 친해지기 · 꼼꼼히 씻기기 · 디저트 · 업적 · 비밀 도감 =====================
+// 새로 넣는 말: 처음 쓸 때 이 캐릭터 말투로 바꿔서 LINES에 넣는다 (앱은 bridge가 styleText를 만들어 둔다)
+const MORE_LINES = {
+  blueDay: ['오늘 왠지 꿀꿀해..|{x}', '기분이 별로야..|{x}', '오늘은 좀 우울한 날..|{x}'],
+  blueWhy: ['꿈자리가 사나웠어', '비 올 것 같은 날씨라 그런가', '그냥.. 이유 없이', '어제 일이 자꾸 생각나', '아침에 발가락 찧었어', '머리가 맘에 안 들어'],
+  blueFixed: ['{you} 덕분에 기분 풀렸어!', '히히 이제 괜찮아 {laugh}', '{you}랑 노니까 다 나았다'],
+  oops: ['아야! 발가락 찧었어..', '과자 떨어뜨렸어..', '모기 물렸어.. 간지러워', '앗 넘어질 뻔..', '폰 떨어뜨렸다..', '머리가 붕 떴어..', '좋아하는 컵 깨질 뻔..', '혀 깨물었어..'],
+  funTired: ['조금 쉬고 싶어..', '오늘은 많이 놀았당'],
+  nap: ['낮잠 잘게!', '잠깐만 자고 올게', '조금만 잘게 {laugh}', '꿀낮잠 자야징', '일어나면 놀아줘!'],
+  dessertAsk: ['디저트는..?', '밥 먹었으니까 디저트!', '디저트 배는 따로 있는 거 알지?', '달달한 거 먹고 싶어..', '후식 없어..?'],
+  dessertGot: ['역시 디저트 배는 따로 있지 {laugh}', '이거지!! 완벽한 마무리', '달달해.. 행복해', '{you} 최고야!!'],
+  dessertMiss: ['디저트 없구나..', '흥.. 디저트..', '후식 기다렸는데..'],
+  washHair: ['샴푸 시원해~', '머리 꼼꼼히 감겨 줘', '거품 많이 내 줘!', '두피 마사지 좋아..'],
+  washFace: ['앗 눈 따가워!!', '눈에 들어갔어..', '얼굴은 살살..!'],
+  washTickle: ['간지러워 {laugh}', '거기 간지러!!', '히히 그만그만'],
+  washRinse: ['물 따뜻해~', '헹궈 줘!', '거품 다 없애 줘'],
+  washDone: ['뽀득뽀득! 개운해', '꼼꼼히 씻겨 줘서 고마워', '반짝반짝해졌다!', '향기 나지? {laugh}'],
+  petLv: ['{cat}랑 많이 친해졌다!', '{cat}가 나 좋아하나 봐'],
+};
+function ml(k, fb) {
+  if (!(LINES[k] && LINES[k].length)) {
+    const raw = MORE_LINES[k] || fb || ['...'];
+    LINES[k] = raw.map(t => { try { return typeof styleText === 'function' ? styleText(t) : String(t).replace(/\{you\}/g, '쟈기').replace(/\{laugh\}/g, '히히'); } catch (e) { return String(t).replace(/\{you\}/g, '쟈기').replace(/\{laugh\}/g, '히히'); } });
+  }
+  return pick(LINES[k]);
+}
+const moreDay = () => (typeof lifeToday === 'function' ? lifeToday() : new Date().toDateString());
+
+// ===================== 기분: 늘 좋기만 하지 않게 =====================
+// 1) 기분은 더 빨리 내려가고, 배고프거나·꼬질꼬질하거나·지치면 더 빨리 내려간다
+// 2) 하루에 기분을 많이 올렸으면 그다음부터는 덜 오른다 (계속 놀아 줘도 금방 질린다)
+// 3) 가끔 '꿀꿀한 날'이 있다. 많이 놀아 주면 풀린다  4) 가끔 작은 사고로 기분이 내려간다
+function funDecay(s) {
+  if (s.asleep) return 3;
+  let d = 6.5;
+  if (s.full < 30) d += 3;
+  if (s.clean < 30) d += 3;
+  if (s.energy < 20) d += 2;
+  if (s.blueDay === moreDay()) d *= 1.4;
+  return d;
+}
+function funFatigue() {
+  const s = state; if (!s) return;
+  if (s._funSeen == null) { s._funSeen = s.fun; return; }
+  const day = moreDay();
+  if (!s.funDay || s.funDay.d !== day) s.funDay = { d: day, g: 0 };
+  const up = s.fun - s._funSeen;
+  if (up > 0) {
+    const g = s.funDay.g, keep = g >= 160 ? 0.35 : g >= 80 ? 0.6 : 1;
+    const real = Math.round(up * keep * 10) / 10;
+    s.fun = clamp(s._funSeen + real); s.funDay.g = g + real;
+  }
+  s._funSeen = s.fun;
+  if (s.blueDay === moreDay() && s.fun >= 85 && !s.blueFixed) {
+    s.blueFixed = moreDay(); addLove(2); track('blueFix');
+    setTimeout(() => { if (!state.asleep) { startAnim('cheer', 1600); say(ml('blueFixed'), 2600); } }, 600);
+  }
+}
+const moreRandomOff = () => (navigator.webdriver || localStorage.getItem('kyuppi.noIdle')) && !window.__moreTest;
+function maybeBlueDay() {
+  if (moreRandomOff()) return;
+  const s = state, day = moreDay(), h = new Date().getHours();
+  if (s.asleep || s.blueCheck === day || h < 7) return;
+  s.blueCheck = day;
+  if (Math.random() > 0.2) return;
+  s.blueDay = day; s.blueFixed = null; s.fun = Math.min(s.fun, 42); s._funSeen = s.fun;
+  setTimeout(() => {
+    if (state.asleep || anim.type) return;
+    startAnim('pout', 1800); say(fillX(ml('blueDay'), ml('blueWhy')), 3600);
+    toast('오늘은 기분이 꿀꿀한 날이래. 많이 놀아 주면 풀려');
+  }, 5000);
+}
+function maybeOops() {
+  if (moreRandomOff()) return;
+  const s = state, now = Date.now();
+  if (s.asleep || anim.type || game.active || (typeof lifeBusy === 'function' && lifeBusy()) || (typeof workAway === 'function' && workAway())) return;
+  if (now - (s.lastOops || 0) < 3 * HOUR || Math.random() > 0.08) return;
+  s.lastOops = now; s.fun = clamp(s.fun - rand(8, 12)); s._funSeen = s.fun;
+  startAnim('pout', 1600); say(ml('oops'), 2600); sfx.sad(); updateUI();
+}
+
+// ===================== 디저트 배는 따로 =====================
+const DESSERTS = new Set(['cake', 'icecream', 'macaron', 'donut', 'waffle', 'tanghulu', 'bungeo', 'hotteok', 'bubbleTea', 'strawberry', 'bingsu', 'sakuraMochi', 'cookie', 'yogurt', 'fruit', 'watermelon', 'tangerine']);
+const isGirlVer = () => window.KYUPPI_WEB_CHAR === false; // 앱에서 여자친구 캐릭터를 키우는 쪽
+{
+  const feed0 = feed;
+  feed = function (food) {
+    const s = state, now = Date.now(), ask = s.dessertAsk && s.dessertAsk.until > now, isD = food && DESSERTS.has(food.key);
+    const full0 = s.full;
+    // 에너지 드링크: 하루 2캔까지, 기운이 넘칠 땐 안 마신다 (배부름은 조금만 차서 그걸로는 안 막힌다)
+    if (food && food.key === 'energyDrink' && !s.asleep) {
+      const day = moreDay(); if ((s.drinkDay || {}).d !== day) s.drinkDay = { d: day, n: 0 };
+      if (s.drinkDay.n >= 2) { closeSheets(); startAnim('pout', 1600); say(pick(['오늘은 그만 마실래.. 심장 두근두근해', '너무 많이 마시면 안 돼..', '두 캔이나 마셨어. 이제 물 마실래']), 2800); sfx.sad(); return false; }
+      if (s.energy >= 90) { closeSheets(); startAnim('pout', 1400); say(pick(['지금 기운 넘쳐!', '나중에 마실래']), 2200); return false; }
+      const r0 = feed0.apply(this, arguments); if (r0 !== false) { s.drinkDay.n++; track('energyDrink'); } return r0;
+    }
+    if (ask && isD && s.full >= 92) s.full = 91; // 디저트 배는 따로 있다
+    const r = feed0.apply(this, arguments);
+    if (r === false) { if (ask && isD) s.full = Math.max(s.full, full0); return r; }
+    if (!food || food.key === 'medicine') return r;
+    if (ask && isD) {
+      s.dessertAsk = null; s.fun = clamp(s.fun + 12); addLove(2); track('dessert');
+      for (let i = 0; i < 4; i++) spawn('heart', charPos.x + rand(4, 24), charPos.y + rand(0, 8), rand(-5, 5), -rand(8, 14), 1300);
+      anim.onEnd = () => say(ml('dessertGot'), 2600); save(); return r;
+    }
+    const day = moreDay();
+    if (!isD && !ask && (s.dessertDay || {}).d !== day) s.dessertDay = { d: day, n: 0 };
+    if (!isD && !ask && !moreRandomOff() && s.dessertDay.n < 2 && Math.random() < (isGirlVer() ? 0.55 : 0.25)) {
+      s.dessertDay.n++;
+      const onEnd0 = anim.onEnd;
+      anim.onEnd = () => {
+        if (state.asleep) return onEnd0 && onEnd0();
+        state.dessertAsk = { until: Date.now() + 20 * MIN, at: Date.now() };
+        startAnim('praiseWait', 1800); say(ml('dessertAsk'), 2800); save();
+        toast('디저트를 기다려! 20분 안에 달달한 걸 주면 기분이 많이 좋아져');
+      };
+    }
+    return r;
+  };
+}
+function dessertTick() {
+  const s = state, a = s.dessertAsk; if (!a) return;
+  if (Date.now() > a.until) { s.dessertAsk = null; s.fun = clamp(s.fun - 6); s._funSeen = s.fun; if (!s.asleep && !anim.type) { startAnim('pout', 1500); say(ml('dessertMiss'), 2400); } save(); updateUI(); }
+}
+
+// ===================== 방 테두리 꾸미기: 색 · 모양 · 내 사진 =====================
+const FRAME_COLORS = [
+  ['pink', '핑크', '#f7cad6', '#e29db3', '#ffe6ed'], ['sky', '하늘', '#cfe3f6', '#8fb6dc', '#ebf5fd'], ['mint', '민트', '#cdeee0', '#86c6a9', '#ebf8f1'],
+  ['lavender', '라벤더', '#e0d7f4', '#a995d6', '#f3eefc'], ['lemon', '레몬', '#f6ecb8', '#d8bf5e', '#fcf7dc'], ['peach', '복숭아', '#fbd9c6', '#eba383', '#fff0e6'],
+  ['beige', '베이지', '#eadcc6', '#c3a47c', '#f7efe2'], ['gray', '그레이', '#dcdce2', '#9e9eab', '#f1f1f4'], ['navy', '네이비', '#c7cde0', '#55618a', '#e6e9f2'],
+  ['olive', '올리브', '#dfe3c5', '#98a066', '#f2f4e4'],
+];
+const HEART_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' shape-rendering='crispEdges'%3E%3Cpath fill='white' fill-opacity='.5' d='M3 4h3v1h1v1h1V5h1V4h3v1h1v3h-1v1h-1v1h-1v1H9v1H8v-1H7v-1H6V9H5V8H4V5H3z'/%3E%3C/svg%3E\")";
+const STAR_SVG = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' shape-rendering='crispEdges'%3E%3Cg fill='%23fff7c2'%3E%3Crect x='6' y='5' width='2' height='2'/%3E%3Crect x='28' y='12' width='1' height='1'/%3E%3Crect x='17' y='30' width='2' height='2'/%3E%3Crect x='34' y='33' width='1' height='1'/%3E%3Crect x='12' y='19' width='1' height='1'/%3E%3C/g%3E%3C/svg%3E\")";
+const FRAME_STYLES = [
+  ['basic', '기본'], ['egg', '다마고치 알'], ['bubble', '바다 방울'], ['heart', '하트'], ['night', '별밤'], ['check', '체크'],
+  ['stripe', '사선 줄무늬'], ['retro', '게임기'], ['wood', '원목'], ['cloud', '구름'], ['photo', '내 사진'],
+];
+function eggClip() { // 다마고치처럼 안쪽 지그재그 창
+  const pts = [], n = 18;
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2, r = i % 2 ? 0.9 : 1;
+    pts.push((50 + Math.cos(a) * 50 * r * 1.02).toFixed(1) + '% ' + (50 + Math.sin(a) * 50 * r * 1.04).toFixed(1) + '%');
+  }
+  return 'polygon(' + pts.join(',') + ')';
+}
+(function frameCss() {
+  const st = document.createElement('style');
+  st.textContent = [
+    '.bezel{position:relative;padding:var(--frame-pad,10px);transition:padding .2s}',
+    '.bezel>.screen{z-index:1}',
+    '.bezel::before{content:none;position:absolute;pointer-events:none;border-radius:inherit}',
+    '.bezel.fr-egg{border-radius:50% 50% 44% 44%/36% 36% 28% 28%;padding:calc(var(--frame-pad,10px) + 26px) calc(var(--frame-pad,10px) + 18px) calc(var(--frame-pad,10px) + 30px)}',
+    '.bezel.fr-egg::before{content:"";inset:8px 6px 10px;clip-path:' + eggClip() + ';background:radial-gradient(circle at 18% 70%,rgba(255,255,255,.75) 0 5px,transparent 6px),radial-gradient(circle at 82% 26%,rgba(255,255,255,.6) 0 4px,transparent 5px),radial-gradient(circle at 76% 80%,rgba(255,255,255,.5) 0 7px,transparent 8px),radial-gradient(circle at 24% 22%,rgba(255,255,255,.55) 0 3px,transparent 4px),var(--shell-hi)}',
+    '.bezel.fr-bubble{background:radial-gradient(circle at 12% 18%,rgba(255,255,255,.7) 0 5px,transparent 6px),radial-gradient(circle at 88% 12%,rgba(255,255,255,.55) 0 7px,transparent 8px),radial-gradient(circle at 6% 82%,rgba(255,255,255,.6) 0 8px,transparent 9px),radial-gradient(circle at 94% 70%,rgba(255,255,255,.7) 0 4px,transparent 5px),radial-gradient(circle at 50% 98%,rgba(255,255,255,.5) 0 6px,transparent 7px),linear-gradient(var(--shell-deep),var(--shell-hi))}',
+    '.bezel.fr-heart{background:' + HEART_SVG + ' 0 0/18px 18px,var(--shell-deep)}',
+    '.bezel.fr-night{background:' + STAR_SVG + ' 0 0/40px 40px,linear-gradient(#2e3558,#4f5a8c)}',
+    '.bezel.fr-check{background:repeating-conic-gradient(var(--shell-deep) 0 25%,var(--shell-hi) 0 50%) 0 0/16px 16px}',
+    '.bezel.fr-stripe{background:repeating-linear-gradient(45deg,var(--shell-deep) 0 6px,var(--shell-hi) 6px 12px)}',
+    '.bezel.fr-retro{background:#c9c7d1;border-radius:16px 16px 36px 16px;padding:calc(var(--frame-pad,10px) + 6px) calc(var(--frame-pad,10px) + 6px) calc(var(--frame-pad,10px) + 22px)}',
+    '.bezel.fr-retro::before{content:"KYUPPI COLOR";left:calc(var(--frame-pad,10px) + 8px);bottom:8px;font:italic 800 12px/1 sans-serif;letter-spacing:.5px;color:#4a4f8c}',
+    '.bezel.fr-wood{background:repeating-linear-gradient(90deg,#c99a6a 0 7px,#b9875a 7px 9px,#d4a676 9px 15px)}',
+    '.bezel.fr-cloud{background:radial-gradient(circle at 8% 10%,#fff 0 12px,transparent 13px),radial-gradient(circle at 26% 2%,#fff 0 10px,transparent 11px),radial-gradient(circle at 72% 4%,#fff 0 12px,transparent 13px),radial-gradient(circle at 94% 16%,#fff 0 10px,transparent 11px),radial-gradient(circle at 4% 92%,#fff 0 12px,transparent 13px),radial-gradient(circle at 96% 90%,#fff 0 12px,transparent 13px),radial-gradient(circle at 50% 100%,#fff 0 10px,transparent 11px),linear-gradient(#a9d4f5,#d6ecfb)}',
+    '.bezel.fr-photo{background-color:var(--shell-deep);background-image:var(--frame-img);background-size:var(--frame-zoom,100%);background-position:var(--frame-x,50%) var(--frame-y,50%);background-repeat:no-repeat}',
+    '.fr-sec{padding:10px 0;border-bottom:1px dashed #e8d8cc}.fr-sec>b{display:block;font-size:14px;margin-bottom:8px}',
+    '.fr-colors,.fr-styles{display:flex;flex-wrap:wrap;gap:8px}',
+    '.fr-colors button{width:38px;height:38px;border-radius:12px;border:3px solid transparent;padding:0;box-shadow:0 2px 0 rgba(0,0,0,.12)}',
+    '.fr-colors button[aria-pressed=true],.fr-styles button[aria-pressed=true]{border-color:var(--ink)}',
+    '.fr-styles button{width:74px;border:3px solid transparent;border-radius:14px;background:none;padding:4px;font-size:11px;color:var(--ink)}',
+    '.fr-styles .mini{display:block;height:44px;margin-bottom:4px;border-radius:10px;padding:7px;box-shadow:none}',
+    '.fr-styles .mini i{display:block;height:100%;background:var(--lcd);border-radius:4px}',
+    '.fr-styles .mini::before{font-size:6px!important;bottom:2px!important;left:5px!important}.fr-styles .mini.fr-egg::before{inset:2px}',
+    '.fr-prev{position:relative;margin:8px auto 4px;border-radius:18px;overflow:hidden;touch-action:none;background-color:#eee;background-repeat:no-repeat;cursor:grab}',
+    '.fr-prev i{position:absolute;background:rgba(228,239,216,.85);border-radius:8px;box-shadow:0 0 0 2px rgba(58,46,58,.4);pointer-events:none}',
+    '.fr-row{display:flex;gap:8px;align-items:center;margin-top:8px}.fr-row input[type=range]{flex:1}',
+  ].join('\n');
+  document.head.appendChild(st);
+})();
+const frameGet = () => { try { return Object.assign({ color: 'pink', style: 'basic', zoom: 160, x: 50, y: 50, pad: 10 }, JSON.parse(localStorage.getItem('kyuppi.frame') || '{}')); } catch (e) { return { color: 'pink', style: 'basic', zoom: 160, x: 50, y: 50, pad: 10 }; } };
+const frameImg = () => { try { return localStorage.getItem('kyuppi.frameImg') || ''; } catch (e) { return ''; } };
+function frameSave(f) { try { localStorage.setItem('kyuppi.frame', JSON.stringify(f)); } catch (e) { /* */ } }
+function applyFrame(f = frameGet()) {
+  const root = document.documentElement.style, c = FRAME_COLORS.find(x => x[0] === f.color) || FRAME_COLORS[0];
+  root.setProperty('--shell', c[2]); root.setProperty('--shell-deep', c[3]); root.setProperty('--shell-hi', c[4]);
+  const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.setAttribute('content', c[2]);
+  const b = document.querySelector('.bezel'); if (!b) return;
+  [...b.classList].filter(k => k.startsWith('fr-')).forEach(k => b.classList.remove(k));
+  const img = frameImg(), style = f.style === 'photo' && !img ? 'basic' : f.style;
+  if (style !== 'basic') b.classList.add('fr-' + style);
+  b.style.setProperty('--frame-pad', (f.pad || 10) + 'px');
+  if (style === 'photo') { b.style.setProperty('--frame-img', 'url("' + img + '")'); b.style.setProperty('--frame-zoom', f.zoom + '%'); b.style.setProperty('--frame-x', f.x + '%'); b.style.setProperty('--frame-y', f.y + '%'); }
+  else b.style.removeProperty('--frame-img');
+  if (typeof queueLayout === 'function') queueLayout(); else if (typeof layout === 'function') layout();
+}
+function shrinkImage(file, max = 1100) {
+  return new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', 0.84)); }; im.onerror = no; im.src = r.result; };
+    r.onerror = no; r.readAsDataURL(file);
+  });
+}
+(function frameDom() {
+  const set = $('settingsBack'); if (!set) return;
+  const sw = $('swSound') && $('swSound').closest('.row');
+  const row = '<div class="row"><div>방 테두리 꾸미기<p>색·모양을 바꾸거나 내 사진을 넣어.</p></div><button class="text-btn" id="frameBtn">꾸미기</button></div>' +
+    '<div class="row"><div>사용법 보기<p>버튼이 어디 있는지 다시 알려 줄게.</p></div><button class="text-btn" id="tutBtn">보기</button></div>';
+  if (sw) sw.insertAdjacentHTML('afterend', row); else set.querySelector('.sheet h2').insertAdjacentHTML('afterend', row);
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="frameBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="frameTitle" style="max-height:88vh;overflow:auto">' +
+    '<h2 id="frameTitle">방 테두리 꾸미기</h2>' +
+    '<div class="fr-sec"><b>색</b><div class="fr-colors" id="frColors"></div></div>' +
+    '<div class="fr-sec"><b>모양</b><div class="fr-styles" id="frStyles"></div></div>' +
+    '<div class="fr-sec"><b>내 사진 넣기</b><div class="fr-row"><button class="text-btn" id="frPick">사진 고르기</button><button class="text-btn" id="frDrop">사진 빼기</button><input type="file" id="frFile" accept="image/*" hidden></div>' +
+    '<div id="frEdit" hidden><div class="fr-prev" id="frPrev" aria-label="사진 위치 맞추기. 끌어서 옮기고 두 손가락으로 크기를 바꿔"><i id="frWin"></i></div>' +
+    '<div class="fr-row"><span>작게</span><input type="range" id="frZoom" min="100" max="400" step="5" aria-label="사진 크기"><span>크게</span></div><p class="shop-hint" style="margin:6px 0 0">사진을 끌어서 위치를 맞추고, 두 손가락이나 막대로 크기를 바꿔</p></div></div>' +
+    '<div class="fr-sec"><b>테두리 두께</b><div class="fr-row"><span>얇게</span><input type="range" id="frPad" min="6" max="36" step="1" aria-label="테두리 두께"><span>두껍게</span></div></div>' +
+    '<button class="close" id="frClose">닫기</button></div></div>');
+  const F = () => frameGet();
+  function render() {
+    const f = F(), img = frameImg();
+    $('frColors').innerHTML = FRAME_COLORS.map(c => '<button type="button" data-c="' + c[0] + '" aria-pressed="' + (f.color === c[0]) + '" aria-label="' + c[1] + '" style="background:linear-gradient(135deg,' + c[2] + ' 50%,' + c[3] + ' 50%)"></button>').join('');
+    $('frStyles').innerHTML = FRAME_STYLES.map(([id, name]) => '<button type="button" data-s="' + id + '" aria-pressed="' + (f.style === id) + '"' + (id === 'photo' && !img ? ' disabled' : '') + '><span class="bezel mini fr-' + id + '" style="' + (id === 'photo' && img ? '--frame-img:url(\'' + img + '\');--frame-zoom:' + f.zoom + '%;--frame-x:' + f.x + '%;--frame-y:' + f.y + '%;' : '') + 'padding:7px"><i></i></span>' + name + '</button>').join('');
+    $('frEdit').hidden = !img; $('frDrop').disabled = !img; $('frZoom').value = f.zoom; $('frPad').value = f.pad;
+    if (img) drawPrev();
+  }
+  function drawPrev() {
+    const f = F(), b = document.querySelector('.bezel'), r = b.getBoundingClientRect(), W = Math.min(300, $('frEdit').clientWidth || 300) , k = W / Math.max(1, r.width), H = Math.round(r.height * k);
+    const p = $('frPrev'); p.style.width = W + 'px'; p.style.height = H + 'px';
+    p.style.backgroundImage = 'url("' + frameImg() + '")'; p.style.backgroundSize = f.zoom + '%'; p.style.backgroundPosition = f.x + '% ' + f.y + '%';
+    const sc = $('screen').getBoundingClientRect(), w = $('frWin');
+    w.style.left = Math.round((sc.left - r.left) * k) + 'px'; w.style.top = Math.round((sc.top - r.top) * k) + 'px'; w.style.width = Math.round(sc.width * k) + 'px'; w.style.height = Math.round(sc.height * k) + 'px';
+  }
+  const upd = ch => { const f = Object.assign(F(), ch); frameSave(f); applyFrame(f); render(); };
+  $('frameBtn').onclick = () => { closeSheets(); render(); openSheet('frameBack'); setTimeout(render, 60); };
+  $('frClose').onclick = closeSheets;
+  $('frColors').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { upd({ color: b.dataset.c }); sfx.tap(); } };
+  $('frStyles').onclick = e => { const b = e.target.closest('[data-s]'); if (b && !b.disabled) { upd({ style: b.dataset.s }); sfx.tap(); if (b.dataset.s !== 'basic') track('frame'); } };
+  $('frPad').oninput = e => upd({ pad: +e.target.value });
+  $('frZoom').oninput = e => upd({ zoom: +e.target.value });
+  $('frPick').onclick = () => $('frFile').click();
+  $('frFile').onchange = async e => {
+    const file = e.target.files && e.target.files[0]; e.target.value = ''; if (!file) return;
+    try {
+      const u = await shrinkImage(file);
+      try { localStorage.setItem('kyuppi.frameImg', u); } catch (er) { const u2 = await shrinkImage(file, 700); localStorage.setItem('kyuppi.frameImg', u2); }
+      upd({ style: 'photo', zoom: 160, x: 50, y: 50, pad: Math.max(F().pad, 22) }); track('frame'); track('framePhoto');
+      toast('사진을 끌어서 위치를 맞춰 봐');
+    } catch (er) { toast('사진을 못 넣었어. 다른 사진으로 해 볼래?'); }
+  };
+  $('frDrop').onclick = () => { try { localStorage.removeItem('kyuppi.frameImg'); } catch (e) { /* */ } upd({ style: F().style === 'photo' ? 'basic' : F().style }); };
+  // 미리보기: 끌어서 위치, 두 손가락으로 크기
+  const pts = new Map(); let base = null;
+  const P = $('frPrev');
+  P.addEventListener('pointerdown', e => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { P.setPointerCapture(e.pointerId); } catch (er) { /* */ } base = { f: F(), pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) }; e.preventDefault(); });
+  P.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !base) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const f = Object.assign({}, base.f), W = P.clientWidth, H = P.clientHeight;
+    if (pts.size >= 2) {
+      const [a, b] = [...pts.values()], [a0, b0] = [...base.pts.values()];
+      if (a0 && b0) { const d = Math.hypot(a.x - b.x, a.y - b.y), d0 = Math.max(10, Math.hypot(a0.x - b0.x, a0.y - b0.y)); f.zoom = Math.max(100, Math.min(400, Math.round(base.f.zoom * d / d0))); }
+    } else {
+      const p0 = base.pts.get(e.pointerId); if (!p0) return;
+      // 배경 위치 %: 사진이 틀보다 클수록 같은 거리를 끌어도 % 변화가 작다
+      const ex = Math.max(1, W * (f.zoom / 100) - W), ey = Math.max(1, H * (f.zoom / 100) * 0.75 - H);
+      f.x = Math.max(0, Math.min(100, base.f.x - (e.clientX - p0.x) / ex * 100)); f.y = Math.max(0, Math.min(100, base.f.y - (e.clientY - p0.y) / ey * 100));
+    }
+    frameSave(f); applyFrame(f); P.style.backgroundSize = f.zoom + '%'; P.style.backgroundPosition = f.x + '% ' + f.y + '%'; $('frZoom').value = f.zoom;
+  });
+  const end = e => { pts.delete(e.pointerId); base = pts.size ? { f: F(), pts: new Map([...pts].map(([k, v]) => [k, { ...v }])) } : null; };
+  P.addEventListener('pointerup', end); P.addEventListener('pointercancel', end);
+  applyFrame();
+})();
+
+// ===================== 사용법 (처음 한 번 + 설정에서 다시 보기) =====================
+const TUT_STEPS = [
+  [null, '안녕! 같이 지내는 법을 간단히 알려 줄게. 언제든 설정에서 다시 볼 수 있어'],
+  ['.meters', '배부름·깨끗함·기운·기분이야. 칸이 줄면 빨개져. 밥 주고, 씻기고, 재우고, 놀아 주면 다시 차'],
+  ['#screen', '방이야. 캐릭터를 누르면 쓰다듬어. 머리·볼·배·발마다 반응이 다르고, 꾹 누른 채 끌면 들어서 옮길 수 있어'],
+  ['#quick', '대화·춤·뽀뽀·다이어리 버튼이야. 이 줄은 옆으로 밀면 더 있어 (반려동물 돌보기도 여기!)', 'scroll'],
+  ['.actions', '밥 주기·청결·재우기·놀아 주기·활동하기·장난치기. 놀아 주기엔 미니게임이, 활동하기엔 운동·데이트·일이 있어'],
+  ['#coinBtn', '하트 코인. 누르면 상점이야. 주말엔 장터도 열려'],
+  ['#wardBtn', '옷·머리·소품·방 꾸미기. 미용실에서 머리랑 눈 색도 바꿀 수 있어'],
+  ['#lvBtn', '레벨이랑 업적·비밀 도감은 여기서 봐'],
+  ['#settingsBtn', '설정이야. 방 테두리 색·모양을 바꾸거나 내 사진을 넣을 수 있어'],
+  ['#bellBtn', '보고 싶을 때 누르는 벨. 누르면 상대 폰이 울려'],
+  [null, '끝! 가끔 부탁을 하거나 기분이 꿀꿀한 날도 있으니까 잘 챙겨 줘'],
+];
+(function tutDom() {
+  const st = document.createElement('style');
+  st.textContent = '#tut{position:fixed;inset:0;z-index:300}#tut .hole{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(30,20,30,.6);transition:all .25s;pointer-events:none}' +
+    '#tut .card{position:fixed;left:50%;transform:translateX(-50%);width:min(340px,88vw);background:var(--cream);border-radius:18px;padding:14px 16px 12px;box-shadow:0 4px 0 rgba(0,0,0,.18);font-size:15px;line-height:1.45}' +
+    '#tut .card p{margin:0 0 10px}#tut .card .btns{display:flex;justify-content:space-between;align-items:center;gap:8px}#tut .card small{color:var(--ink-soft)}';
+  document.head.appendChild(st);
+})();
+let tutI = -1;
+function tutShow() {
+  const el = document.getElementById('tut') || (() => { document.body.insertAdjacentHTML('beforeend', '<div id="tut" role="dialog" aria-modal="true" aria-label="사용법"><div class="hole"></div><div class="card"><p id="tutText"></p><div class="btns"><small id="tutN"></small><span><button class="text-btn" id="tutSkip">그만 보기</button> <button class="text-btn" id="tutNext">다음</button></span></div></div></div>'); const t = document.getElementById('tut'); $('tutSkip').onclick = tutEnd; $('tutNext').onclick = () => tutStep(tutI + 1); return t; })();
+  el.hidden = false; closeSheets(); tutStep(0);
+}
+function tutStep(i) {
+  const steps = TUT_STEPS.filter(([sel]) => !sel || (document.querySelector(sel) && document.querySelector(sel).offsetParent !== null));
+  if (i >= steps.length) return tutEnd();
+  tutI = i; const [sel, text, extra] = steps[i], el = document.getElementById('tut'), hole = el.querySelector('.hole'), card = el.querySelector('.card');
+  $('tutText').textContent = text; $('tutN').textContent = (i + 1) + ' / ' + steps.length; $('tutNext').textContent = i === steps.length - 1 ? '시작하기' : '다음';
+  if (sel) {
+    const t = document.querySelector(sel); t.scrollIntoView({ block: 'nearest' });
+    const r = t.getBoundingClientRect(), pad = 6;
+    Object.assign(hole.style, { left: (r.left - pad) + 'px', top: (r.top - pad) + 'px', width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px', opacity: 1 });
+    const below = r.top + r.height / 2 < innerHeight / 2;
+    card.style.top = below ? Math.min(innerHeight - 160, r.bottom + 16) + 'px' : 'auto'; card.style.bottom = below ? 'auto' : Math.min(innerHeight - 160, innerHeight - r.top + 16) + 'px';
+    if (extra === 'scroll' && t.scrollWidth > t.clientWidth) { t.scrollTo({ left: t.scrollWidth, behavior: 'smooth' }); setTimeout(() => t.scrollTo({ left: 0, behavior: 'smooth' }), 1400); }
+  } else {
+    Object.assign(hole.style, { left: '50%', top: '50%', width: '0px', height: '0px' });
+    card.style.top = '38%'; card.style.bottom = 'auto';
+  }
+  $('tutNext').focus();
+}
+function tutEnd() { const el = document.getElementById('tut'); if (el) el.hidden = true; if (state && !state.tutDone) { state.tutDone = 1; track('tutorial'); save(); } }
+(function tutBind() { const b = $('tutBtn'); if (b) b.onclick = () => { closeSheets(); setTimeout(tutShow, 200); }; })();
+function maybeTutorial() {
+  const s = state; if (!s || s.tutDone) return;
+  if (navigator.webdriver || localStorage.getItem('kyuppi.noIdle')) { s.tutDone = 1; return; } // 자동 시험 중엔 안 띄운다
+  if (st('feed') + st('pet') + st('talk') > 12) { s.tutDone = 1; save(); setTimeout(() => toast('설정에 "사용법 보기"가 생겼어'), 4000); return; } // 이미 잘 쓰던 사람
+  if (document.querySelector('.sheet-back.show') || game.active) return;
+  tutShow();
+}
+
+// ===================== 반려동물: 레벨마다 친해지는 느낌 =====================
+// Lv.1~2: 쓰다듬으려 하면 피하기도 함 · Lv.3: 쓰다듬게 해 줌 · Lv.4: 옆에 와서 앉음 · Lv.6: 배 보여 줌
+// Lv.7: 잘 때 옆에서 같이 잠 · Lv.8: 부비부비 · Lv.10: 가끔 선물을 물어 옴
+const PET_UNLOCK = { 2: '조금씩 다가오기 시작했어', 3: '이제 쓰다듬게 해 줘', 4: '옆에 와서 같이 앉아', 6: '배를 보여 줘. 완전 믿는다는 뜻!', 7: '잘 때 옆에 와서 같이 자', 8: '머리를 부비부비해', 10: '가끔 선물을 물어 와' };
+const petAccept = () => { const l = catLv(); return l >= 3 ? 1 : l === 2 ? 0.55 : 0.3; };
+const petStill = () => { try { return !!PB().still; } catch (e) { return false; } };
+{
+  const catBond0 = catBond;
+  catBond = function (n) {
+    const b = catLv(); const r = catBond0.apply(this, arguments); const a = catLv();
+    if (a > b && PET_UNLOCK[a] && !petStill()) setTimeout(() => toast(catName() + ' Lv.' + a + ': ' + PET_UNLOCK[a]), 2600);
+    return r;
+  };
+  const pat0 = patKitty;
+  patKitty = function () {
+    if (!hasCat() || state.asleep || petStill() || kitty.held) return pat0.apply(this, arguments);
+    const nowP = performance.now(), recent = (kitty.pats || []).some(t => nowP - t < 4000);
+    if (!recent && !moreRandomOff() && Math.random() > petAccept()) { // 처음 손 내밀 때만 피한다 (계속 쓰다듬으면 원래대로 성격대로 반응)
+      kitty.pats = (kitty.pats || []).concat(nowP);
+      const away = kitty.x < LW / 2 ? catClampX(kitty.x + 18) : catClampX(kitty.x - 18);
+      catFace('grumpy', 1200); catSay(petText(pick(['냥?!', '냥!', '냐앙..!'])), 1200); catGoTo(away, () => catSet('sit', 2500));
+      catBond(0.2); // 피해도 조금씩 익숙해진다
+      if (!state.petShyTold) { state.petShyTold = 1; setTimeout(() => toast('아직 낯을 가려. 밥·간식 주고 놀아 주면 친해져서 쓰다듬게 해 줘 (Lv.3부터)'), 900); save(); }
+      return;
+    }
+    return pat0.apply(this, arguments);
+  };
+  const ci0 = careInput;
+  careInput = function (p, d) {
+    if (petc.mode === 'pet' && hasCat() && catLv() < 3 && !petStill() && !moreRandomOff()) {
+      if (!d) petc.refuse = Math.random() > petAccept() + 0.15;
+      if (petc.refuse) { if (!d) { petc.face = 'grumpy'; petc.faceUntil = performance.now() + 900; careHint('움찔! 아직 낯가려.. 천천히 친해지자', 1400); } return; }
+    }
+    return ci0.apply(this, arguments);
+  };
+  const think0 = catThink;
+  catThink = function (now) {
+    const s = state, l = catLv();
+    if (!hasCat() || s.asleep || isNight() || petStill() || (typeof lifeHidden === 'function' && lifeHidden())) return think0.apply(this, arguments);
+    const r = Math.random(), near = () => catClampX(charPos.x + (kitty.x < charPos.x ? -6 : 22));
+    if (l <= 2 && r < 0.3) { // 아직 낯가림: 멀찍이서 지켜본다
+      return catGoTo(charPos.x > LW / 2 ? 0 : LW - 15, () => { catSet('loaf', rand(4000, 7000)); kitty.dir = charPos.x > kitty.x ? 1 : -1; });
+    }
+    if (l >= 10 && r < 0.05 && (s.petGiftDay !== moreDay())) {
+      s.petGiftDay = moreDay();
+      return catGoTo(near(), () => { catSet('sit', 3000); catFace('happy', 2500); catSay(petText('냥!'), 1400); addCoins(5); track('petGift'); toast(catName() + josa(catName(), '이', '가') + ' 선물을 물어 왔어! 코인 +5'); for (let i = 0; i < 3; i++) spawn('sparkle', kitty.x + rand(0, 12), LH - rand(10, 16), rand(-4, 4), -rand(5, 9), 800); });
+    }
+    if (l >= 8 && r < 0.1) return catGoTo(near(), () => { catSet('rub', 3000); catFace('happy', 2500); for (let i = 0; i < 2; i++) spawn('heart', kitty.x + rand(2, 10), LH - 18, rand(-3, 3), -rand(5, 8), 1000); });
+    if (l >= 6 && r < 0.18) return catGoTo(near(), () => { catSet('roll', 3500); track('catRoll'); catFace('happy', 3000); ksay('catRoll', 0.5); });
+    if (l >= 4 && r < 0.26) return catGoTo(near(), () => catSet('loaf', rand(5000, 9000)));
+    return think0.apply(this, arguments);
+  };
+  const sleep0 = catSleepSpot;
+  catSleepSpot = function () {
+    if (hasCat() && state.asleep && catLv() >= 7 && !petStill() && Math.random() < 0.7) return catGoTo(catClampX(charPos.x + 22), () => catSet('nap', 60000));
+    return sleep0.apply(this, arguments);
+  };
+}
+
+// ===================== 꼼꼼히 씻기기: 쓰다듬듯 문질러서 거품 내고, 샤워기로 헹구기 =====================
+const wash = { on: false, phase: 'soap', foam: new Set(), mask: null, hairMask: null, faceMask: null, last: 0, lineAt: 0, faceRub: 0, down: false, lp: null, ptr: null, bubbles: [], drops: [], doneAt: 0, face: null, faceUntil: 0 };
+const WX = 8, WY = -4, TUB = 30; // 캐릭터를 그리는 자리, 욕조 윗선
+(function washDom() {
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="washBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="washTitle">' +
+    '<h2 id="washTitle">꼼꼼히 씻기기</h2><p class="shop-hint" id="washHint" style="margin:0 0 8px">손가락으로 문질러서 거품을 내 줘</p>' +
+    '<canvas id="washCv" width="48" height="44" style="display:block;width:min(100%,300px);margin:0 auto;image-rendering:pixelated;touch-action:none;border-radius:14px;background:#dff1fb" aria-label="목욕. 손가락으로 문질러서 거품을 내고 헹궈 줘"></canvas>' +
+    '<div class="gbar" style="margin:10px 0 4px"><i id="washBar" style="width:0%"></i></div>' +
+    '<div class="photo-btns"><button type="button" class="close" id="washQuick">후다닥 씻기</button><button type="button" class="close" id="washClose">그만하기</button></div></div></div>');
+  const cv = $('washCv'), P = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 48, y: (e.clientY - r.top) / r.height * 44 }; };
+  cv.addEventListener('pointerdown', e => { wash.down = true; wash.lp = P(e); wash.ptr = wash.lp; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* */ } washRub(wash.lp, 0); e.preventDefault(); });
+  cv.addEventListener('pointermove', e => { const p = P(e); wash.ptr = p; if (!wash.down) return; const d = wash.lp ? Math.hypot(p.x - wash.lp.x, p.y - wash.lp.y) : 0; wash.lp = p; washRub(p, d); });
+  const up = () => { wash.down = false; wash.lp = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  $('washQuick').onclick = () => { washStop(); closeSheets(); bath0(); };
+  $('washClose').onclick = () => { washStop(); closeSheets(); };
+})();
+const bath0 = bath;
+bath = function () {
+  if (asleepBlock()) return;
+  closeSheets(); washStart(); openSheet('washBack');
+};
+function washMasks() {
+  const g = buildKyuppi({ outfit: state.outfit, headgear: 'none', eyes: 'happy', mouth: 'smile', arms: 'down' });
+  const m = new Set(), hair = new Set(), face = new Set(), cell = (x, y) => Math.floor(x / 2) + ',' + Math.floor(y / 2);
+  for (let y = -8; y < 32; y++) {
+    const row = g[y]; if (!row) continue;
+    for (let x = 0; x < 32; x++) {
+      const c = row[x]; if (!c || c === '.' || c === 'O' || c === 'ʛ') continue;
+      const cx = WX + x, cy = WY + 8 + y; if (cy >= TUB) continue;
+      const k = cell(cx, cy); m.add(k);
+      if ('Hhdʜʟ'.includes(c)) hair.add(k); else if (y >= 11 && y <= 22) face.add(k);
+    }
+  }
+  wash.mask = m; wash.hairMask = hair; wash.faceMask = face;
+}
+function washStart() {
+  Object.assign(wash, { on: true, phase: 'soap', foam: new Set(), bubbles: [], drops: [], faceRub: 0, doneAt: 0, face: null });
+  washMasks(); $('washHint').textContent = '손가락으로 문질러서 거품을 내 줘'; $('washQuick').hidden = false;
+  setTimeout(() => washSay(ml('washHair')), 300);
+  requestAnimationFrame(washLoop);
+}
+function washStop() { wash.on = false; }
+function washSay(t) { const h = $('washHint'); if (h) h.textContent = '“' + t + '”'; wash.lineAt = performance.now(); }
+function washCover(set) { let n = 0; for (const k of set) if (wash.foam.has(k)) n++; return set.size ? n / set.size : 1; }
+function washRub(p, d) {
+  if (!wash.on || wash.doneAt) return;
+  const now = performance.now(), cx = Math.floor(p.x / 2), cy = Math.floor(p.y / 2), keys = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) keys.push((cx + dx) + ',' + (cy + dy));
+  const onBody = keys.some(k => wash.mask.has(k));
+  if (wash.phase === 'soap') {
+    if (!onBody) return;
+    for (const k of keys) if (wash.mask.has(k)) wash.foam.add(k);
+    if (Math.random() < 0.35) wash.bubbles.push({ x: p.x + rand(-2, 2), y: p.y, vy: -rand(4, 9), life: 900 });
+    if (keys.some(k => wash.faceMask.has(k)) && !keys.some(k => wash.hairMask.has(k))) {
+      wash.faceRub += d + 1;
+      if (wash.faceRub > 26 && now - wash.lineAt > 1800) { wash.faceRub = 0; wash.face = { eyes: 'blink', mouth: 'wavy' }; wash.faceUntil = now + 1400; washSay(ml('washFace')); beep(330, 0.05, 'triangle', 0.04); }
+      else if (Math.random() < 0.02 && now - wash.lineAt > 2500) { wash.face = { eyes: 'happy', mouth: 'open' }; wash.faceUntil = now + 900; washSay(ml('washTickle')); }
+    } else if (now - wash.lineAt > 3200 && Math.random() < 0.03) washSay(ml('washHair'));
+    if (d && Math.random() < 0.25) beep(1400 + rand(0, 400), 0.02, 'sine', 0.015);
+    const c = washCover(wash.hairMask);
+    $('washBar').style.width = Math.round(Math.min(1, c / 0.85) * 50) + '%';
+    if (c >= 0.85) { wash.phase = 'rinse'; $('washHint').textContent = '이제 샤워기로 거품을 헹궈 줘'; setTimeout(() => washSay(ml('washRinse')), 500); beep(880, 0.06, 'triangle', 0.04); }
+  } else if (wash.phase === 'rinse') {
+    for (let i = 0; i < 2; i++) wash.drops.push({ x: p.x + rand(-2, 2), y: p.y + 2, vy: rand(20, 30), life: 500 });
+    for (const k of keys) wash.foam.delete(k);
+    const left = wash.foam.size / Math.max(1, wash.mask.size);
+    $('washBar').style.width = Math.round(50 + (1 - Math.min(1, left / 0.5)) * 50) + '%';
+    if (left < 0.02) washFinish();
+  }
+}
+function washFinish() {
+  wash.foam.clear(); wash.phase = 'towel'; wash.doneAt = performance.now(); $('washBar').style.width = '100%'; $('washQuick').hidden = true;
+  washSay(ml('washDone'));
+  const s = state, was = s.clean;
+  s.clean = 100; s.fun = clamp(s.fun + 10); addLove(was < 60 ? 3 : 2); care(); track('bath'); track('scrub');
+  const day = moreDay(); if ((s.scrubDay || {}).d !== day) s.scrubDay = { d: day, n: 0 };
+  if (s.scrubDay.n++ < 2) addCoins(3);
+  [784, 988, 1175, 1568].forEach((f, i) => beep(f, 0.07, 'triangle', 0.04, i * 0.09));
+  setTimeout(() => { if (!wash.on) return; washStop(); closeSheets(); startAnim('cheer', 1600); say(ml('washDone'), 2600); for (let i = 0; i < 8; i++) spawn('sparkle', charPos.x + rand(2, 26), charPos.y + rand(0, 24), rand(-6, 6), -rand(6, 12), 900); afterAction(); }, 1600);
+}
+function washLoop(now) {
+  if (!wash.on) return;
+  const cv = $('washCv'), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+  const dt = Math.min(0.05, (now - (wash.last || now)) / 1000); wash.last = now;
+  x.clearRect(0, 0, 48, 44);
+  // 타일 벽
+  x.fillStyle = '#dff1fb'; x.fillRect(0, 0, 48, 44); x.fillStyle = '#c9e5f4'; for (let i = 0; i < 48; i += 8) x.fillRect(i, 0, 1, TUB); for (let j = 0; j < TUB; j += 8) x.fillRect(0, j, 48, 1);
+  const f = now < wash.faceUntil && wash.face ? wash.face : wash.phase === 'towel' ? { eyes: 'happy', mouth: 'open' } : { eyes: wash.phase === 'rinse' ? 'blink' : 'happy', mouth: 'smile' };
+  const opt = Object.assign({ outfit: state.outfit, headgear: 'none', arms: 'down', blush: true }, f);
+  x.drawImage(kyuppiFull(opt), WX, WY);
+  // 거품
+  for (const k of wash.foam) { const [a, b] = k.split(',').map(Number); x.fillStyle = (a + b) % 3 ? '#ffffff' : '#e8f3fb'; x.fillRect(a * 2, b * 2, 2, 2); }
+  for (const k of wash.foam) { const [a, b] = k.split(',').map(Number); if ((a * 7 + b * 3) % 5 === 0) { x.fillStyle = '#ffffff'; x.fillRect(a * 2 - 1, b * 2 - 1, 3, 3); x.fillStyle = '#bcdcf0'; x.fillRect(a * 2 + 1, b * 2 + 1, 1, 1); } }
+  // 수건
+  if (wash.phase === 'towel') { x.fillStyle = '#ffd6e2'; x.fillRect(WX + 6, WY + 10, 20, 6); x.fillStyle = '#f2a7bd'; for (let i = 0; i < 20; i += 3) x.fillRect(WX + 6 + i, WY + 15, 2, 1); }
+  // 욕조 (물 + 거품 + 테두리)
+  x.fillStyle = '#9fd3f0'; x.fillRect(2, TUB, 44, 14); x.fillStyle = '#ffffff';
+  for (let i = 0; i < 44; i += 3) x.fillRect(2 + i, TUB - 1 + ((i / 3) % 2), 3, 2);
+  x.fillStyle = '#f7f7fb'; x.fillRect(0, TUB + 3, 48, 11); x.fillStyle = '#d4d6e2'; x.fillRect(0, TUB + 3, 48, 1); x.fillRect(0, 43, 48, 1);
+  x.fillStyle = '#ffcb5c'; x.fillRect(38, TUB - 3, 4, 3); x.fillRect(41, TUB - 4, 2, 2); x.fillStyle = '#f08a3c'; x.fillRect(43, TUB - 3, 1, 1); // 고무 오리
+  // 방울·물방울
+  wash.bubbles = wash.bubbles.filter(b => (b.life -= dt * 1000) > 0); for (const b of wash.bubbles) { b.y += b.vy * dt; x.fillStyle = '#ffffff'; x.fillRect(Math.round(b.x), Math.round(b.y), 2, 2); x.fillStyle = '#9fc7e6'; x.fillRect(Math.round(b.x) + 1, Math.round(b.y) + 1, 1, 1); }
+  wash.drops = wash.drops.filter(b => (b.life -= dt * 1000) > 0); for (const b of wash.drops) { b.y += b.vy * dt; x.fillStyle = '#5aa9e6'; x.fillRect(Math.round(b.x), Math.round(b.y), 1, 2); }
+  // 샤워기
+  if (wash.phase === 'rinse' && wash.ptr) { const p = wash.ptr; x.fillStyle = '#9a9cad'; x.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 4, 5, 2); x.fillRect(Math.round(p.x) + 2, Math.round(p.y) - 7, 1, 4); x.fillStyle = '#5aa9e6'; if (wash.down) for (let i = -1; i <= 1; i++) x.fillRect(Math.round(p.x) + i * 2, Math.round(p.y) - 1 + (Math.floor(now / 90) + i) % 3, 1, 1); }
+  if (!document.getElementById('washBack').classList.contains('show')) { wash.on = false; return; }
+  requestAnimationFrame(washLoop);
+}
+
+// ===================== 업적 더 많이 =====================
+{
+  const A = (id, name, desc, key, n, coin) => ({ id, name, desc, test: () => st(key) >= n, prog: () => Math.min(n, st(key)) + ' / ' + n, coin });
+  const secN = () => (state.secrets || []).length;
+  const more = [
+    A('feed200', '밥심 쟈기', '밥 200번 주기', 'feed', 200, 80), A('feed500', '전속 요리사', '밥 500번 주기', 'feed', 500, 150),
+    A('bath50', '목욕 담당', '목욕 50번', 'bath', 50, 60), A('scrub1', '꼼꼼한 손길', '꼼꼼히 씻기기 처음 하기', 'scrub', 1, 15), A('scrub30', '때밀이 장인', '꼼꼼히 씻기기 30번', 'scrub', 30, 80),
+    A('pet500', '쓰담쓰담 마스터', '쓰다듬기 500번', 'pet', 500, 100), A('pet2000', '손이 닳도록', '쓰다듬기 2000번', 'pet', 2000, 200),
+    A('talk500', '말동무', '대화 500번', 'talk', 500, 120), A('dance100', '춤신춤왕', '춤 100번 보기', 'dance', 100, 80),
+    A('games100', '게임 폐인', '미니게임 100판', 'games', 100, 100), A('games300', '프로게이머', '미니게임 300판', 'games', 300, 200),
+    A('kiss10', '첫 뽀뽀들', '뽀뽀 10번', 'kiss', 10, 20), A('kiss500', '뽀뽀 중독', '뽀뽀 500번', 'kiss', 500, 150),
+    A('sleep50', '꿀잠 지킴이', '재우기 50번', 'sleep', 50, 60), A('photo50', '전속 사진사', '사진 50장', 'photo', 50, 80),
+    A('date30', '데이트 장인', '데이트 30번', 'date', 30, 120), A('rpsWin30', '가위바위보 고수', '가위바위보 30번 이기기', 'rpsWin', 30, 60),
+    A('catPet200', '집사 인증', '반려동물 쓰다듬기 200번', 'catPet', 200, 100), A('brush100', '털 관리사', '빗질 100번', 'brush', 100, 80), A('churu100', '간식 셔틀', '간식 100번', 'churu', 100, 80),
+    A('quiz50', '나를 너무 잘 알아', '퀴즈 50개 맞히기', 'quizRight', 50, 80), A('crave20', '먹고 싶은 거 다 사 줘', '먹고 싶다는 거 20번 들어주기', 'crave', 20, 60),
+    A('comfort10', '위로 전문가', '달래 주기 10번', 'comfort', 10, 50), A('hide10', '숨바꼭질 술래', '숨은 것 10번 찾기', 'hideFind', 10, 50), A('fake5', '꾀병 탐지기', '꾀병 5번 알아채기', 'fakeFound', 5, 50),
+    A('walk30', '산책 메이트', '산책 30번', 'walk', 30, 60), A('run100', '러닝 크루', '달리기 100번', 'run', 100, 100), A('lift50', '헬스 메이트', '들기 50번', 'lift', 50, 60),
+    A('work30', '성실한 직장인', '일 30번 시키기', 'work', 30, 80), A('work100', '사장님 마인드', '일 100번 시키기', 'work', 100, 150), A('lunch10', '도시락 배달', '도시락 10번 보내기', 'lunch', 10, 50),
+    A('draw5', '내 그림 선물', '그림 5번 그려 주기', 'drawFor', 5, 40), A('dress30', '패셔니스타', '옷 30번 갈아입히기', 'dress', 30, 50), A('salon10', '단골 미용실', '미용실 10번', 'salon', 10, 50),
+    A('dessert1', '디저트 배는 따로', '디저트 달라고 할 때 주기', 'dessert', 1, 15), A('dessert20', '디저트 요정', '디저트 20번 챙겨 주기', 'dessert', 20, 80),
+    A('blueFix3', '기분 해결사', '꿀꿀한 날 3번 풀어 주기', 'blueFix', 3, 60), A('frame1', '방 꾸미기 고수', '방 테두리 꾸미기', 'frame', 1, 20), A('framePhoto', '우리 사진으로', '테두리에 내 사진 넣기', 'framePhoto', 1, 30),
+    A('tut', '사용법 다 봤다', '사용법 끝까지 보기', 'tutorial', 1, 10), A('petGift5', '선물 받는 사람', '반려동물한테 선물 5번 받기', 'petGift', 5, 80),
+    A('buy30', '쇼핑 중독', '상점에서 30번 사기', 'buy', 30, 80), A('newFood20', '미식가', '새 음식 20가지 먹어 보기', 'newFood', 20, 60),
+    { id: 'secret5', name: '비밀 탐정', desc: '비밀 5개 찾기', test: () => secN() >= 5, prog: () => Math.min(5, secN()) + ' / 5', coin: 50 },
+    { id: 'secret15', name: '비밀 수집가', desc: '비밀 15개 찾기', test: () => secN() >= 15, prog: () => Math.min(15, secN()) + ' / 15', coin: 100 },
+    { id: 'secret30', name: '비밀 박사', desc: '비밀 30개 찾기', test: () => secN() >= 30, prog: () => Math.min(30, secN()) + ' / 30', coin: 200 },
+    { id: 'secretAll', name: '모든 비밀을 아는 사람', desc: '비밀 도감 전부 채우기', test: () => secN() >= SECRETS.length, prog: () => secN() + ' / ' + SECRETS.length, coin: 500 },
+    { id: 'streak30', name: '한 달 개근', desc: '30일 연속 출석', test: () => ((state.checkin || {}).streak || 0) >= 30, coin: 300 },
+    { id: 'rich3000', name: '코인 재벌', desc: '하트 코인 3000개 모으기', test: () => state.coins >= 3000, coin: 100 },
+    { id: 'love', name: '기분 최고', desc: '배부름·깨끗함·기운·기분 전부 꽉 채우기', test: () => ['full', 'clean', 'energy', 'fun'].every(k => state[k] >= 95), coin: 40 },
+  ];
+  if (LEVELS.length >= 20) more.push({ id: 'lv20', name: '평생 함께', desc: 'Lv.20 달성', test: () => state.level >= 20, coin: 400 });
+  for (const a of more) if (!ACHS.some(x => x.id === a.id)) ACHS.push(a);
+}
+
+// ===================== 비밀 도감 더 많이 =====================
+// anim 'sx': 비밀마다 표정(face)·소품(prop)·날리는 것(fx)·움직임(move)을 적어 두고 그대로 그린다
+LIFE_ANIMS.add('sx');
+const inRoom = id => ['wallL', 'wallR', 'floorL', 'floorR', 'rug', 'window', 'ceil'].some(sl => roomOf(sl) === id);
+const idleFor = ms => Date.now() - lastInput > ms;
+const md = (d, m, day) => d.getMonth() + 1 === m && d.getDate() === day;
+const snowNow = () => typeof snowyNow === 'function' && snowyNow();
+const fullMoon = d => { const k = ((d.getTime() / 864e5 - 10957.3) % 29.53059 + 29.53059) % 29.53059; return Math.abs(k - 14.77) < 1.2; };
+const SX = (id, name, hint, ok, face, extra) => Object.assign({ id, name, hint, ok, anim: 'sx', ms: 4200, line: 's_' + id, face }, extra || {});
+const NEW_SECRETS = [
+  SX('monday', '월요병', '월요일 아침', (d, h) => d.getDay() === 1 && h >= 8 && h < 10, { eyes: 'sulk', mouth: 'wavy' }, { fx: 'z', lines: ['월요일 싫어..', '주말 돌려줘..|흑흑'] }),
+  SX('coffee', '모닝 커피', '아침 8시쯤', (d, h) => h === 8, { eyes: 'blink', mouth: 'smile' }, { prop: 'coffee', fx: 'steam', lines: ['커피 한 잔 해야 정신 차리지..', '아아 한 잔!|이제 살 것 같아'] }),
+  SX('lunchNap', '점심 먹고 꾸벅꾸벅', '점심 먹고 졸릴 때', (d, h) => (h === 13 || h === 14) && state.energy < 60, { eyes: 'sleep', mouth: 'o' }, { fx: 'z', move: 'nod', lines: ['꾸벅.. 꾸벅..', '점심 먹으니까 졸려..'] }),
+  SX('sunset', '노을 구경', '해 질 녘 맑은 날', (d, h) => h === 18 && weatherToday() !== 'rain', { eyes: 'happy', mouth: 'smile' }, { fx: 'sparkle', move: 'window', lines: ['노을 진짜 예쁘다..', '하늘이 분홍색이야!|{you}도 봐'] }),
+  SX('dawn', '새벽 감성', '새벽 2시에 깨어 있으면', (d, h) => h === 2 && !state.asleep, { eyes: 'blink', mouth: 'neutral' }, { prop: 'iconNote', lines: ['새벽 감성.. 일기 쓰는 중', '이 시간엔 생각이 많아져..'] }),
+  SX('payday', '월급날', '매달 25일', d => d.getDate() === 25, { eyes: 'happy', mouth: 'open', arms: 'up' }, { prop: 'iconCoin', fx: 'sparkle', lines: ['월급날이다!!', '오늘은 내가 쏜다 {laugh}'] }),
+  SX('stuffed', '배 통통', '배가 꽉 찼을 때', () => state.full >= 96, { eyes: 'happy', mouth: 'o', arms: 'cover' }, { lines: ['배 터질 것 같아..', '너무 많이 먹었다..|통통'] }),
+  SX('fridge', '냉장고 탐험', '배가 많이 고플 때', () => state.full < 25, { eyes: 'dot', mouth: 'o' }, { prop: 'iconFood', move: 'left', lines: ['냉장고에 뭐 없나..', '배고파서 냉장고 탐험 중'] }),
+  SX('stinky', '꼬질꼬질 고백', '많이 꼬질꼬질할 때', () => state.clean < 20, { eyes: 'sulk', mouth: 'wavy' }, { fx: 'stink', lines: ['나 냄새 나..?', '씻겨 줘..|꼬질꼬질해'] }),
+  SX('yawns', '하품 연속', '기운이 바닥일 때', () => !state.asleep && state.energy < 18, { eyes: 'blink', mouth: 'open' }, { fx: 'z', lines: ['하아암.. 하아암..', '하품이 멈추질 않아'] }),
+  SX('happyMax', '행복 충전 완료', '기분이랑 배가 꽉 찼을 때', () => state.fun >= 95 && state.full >= 80, { eyes: 'happy', mouth: 'open', arms: 'up', blush: 'big' }, { fx: 'heart', lines: ['지금 너무 행복해!!', '행복 충전 완료 {laugh}'] }),
+  SX('petNap', '반려동물이랑 낮잠', '오후에 반려동물이랑 졸릴 때', (d, h) => hasCat() && h >= 14 && h < 17 && state.energy < 70, { eyes: 'sleep', mouth: 'o' }, { fx: 'z', lines: ['{cat}랑 낮잠..', '같이 자니까 따뜻해'] }),
+  SX('petStare', '눈싸움', '반려동물이랑 친해지면', () => hasCat() && catLv() >= 3 && Math.random() < 0.3, { eyes: 'open', mouth: 'neutral' }, { lines: ['{cat}랑 눈싸움 중..|지면 안 돼', '...졌다'] }),
+  SX('plantWater', '화분에 물 주기', '방에 화분이 있으면', () => ['plant', 'cactus', 'sakuraPot', 'maplePot', 'sprout'].some(inRoom), { eyes: 'happy', mouth: 'smile' }, { prop: 'sprout', fx: 'sparkle', lines: ['쑥쑥 자라라~', '물 줬어! 오늘도 초록초록'] }),
+  SX('pianoPractice', '몰래 피아노 연습', '방에 피아노가 있으면', () => inRoom('piano') && idleFor(60000), { eyes: 'blink', mouth: 'smile' }, { fx: 'note', lines: ['몰래 연습 중이었는데..', '들었어? 아직 연습 중이야'] }),
+  SX('dramaNight', '드라마 정주행', '밤 11시에 TV가 있으면', (d, h) => h === 23 && !state.asleep && (inRoom('tv') || inRoom('projector')), { eyes: 'open', mouth: 'o' }, { fx: 'sparkle', lines: ['한 편만 더..', '다음 화 너무 궁금해!'] }),
+  SX('serenade', '세레나데', '저녁에 기타가 있으면', (d, h) => h >= 19 && h < 22 && inRoom('guitar'), { eyes: 'happy', mouth: 'open' }, { prop: 'guitar', fx: 'note', lines: ['{you} 위한 노래..♪', '들어 줘서 고마워 {laugh}'] }),
+  SX('autumnBook', '독서의 계절', '가을에 책장이 있으면', d => d.getMonth() >= 8 && d.getMonth() <= 10 && (inRoom('bookshelf') || inRoom('mangaShelf')), { eyes: 'blink', mouth: 'smile' }, { prop: 'iconDiary', lines: ['책 한 권 다 읽었어!', '가을엔 책이지'] }),
+  SX('xmasEve', '크리스마스 이브', '12월 24일 저녁', (d, h) => md(d, 12, 24) && h >= 18, { eyes: 'happy', mouth: 'open', arms: 'up' }, { fx: 'sparkle', lines: ['메리 크리스마스 이브!', '산타 할아버지 오실까?'] }),
+  SX('countdown', '새해 카운트다운', '12월 31일 밤', (d, h) => md(d, 12, 31) && h >= 23, { eyes: 'happy', mouth: 'open', arms: 'up' }, { fx: 'sparkle', move: 'jump', lines: ['5! 4! 3! 2! 1!', '새해 복 많이 받아!!'] }),
+  SX('newYearDay', '새해 첫 인사', '1월 1일', d => md(d, 1, 1), { eyes: 'happy', mouth: 'smile', blush: true }, { fx: 'heart', lines: ['올해도 잘 부탁해!', '새해에도 같이 있자 {laugh}'] }),
+  SX('valentine', '발렌타인', '2월 14일', d => md(d, 2, 14), { eyes: 'shy', mouth: 'smile', blush: 'big' }, { prop: 'giftBox', fx: 'heart', lines: ['초콜릿.. 받아 줄래?', '직접 만든 거야..!'] }),
+  SX('whiteDay', '화이트데이', '3월 14일', d => md(d, 3, 14), { eyes: 'happy', mouth: 'open' }, { prop: 'giftBox', fx: 'sparkle', lines: ['사탕 줄 거지?', '화이트데이다 {laugh}'] }),
+  SX('pepero', '빼빼로 데이', '11월 11일', d => md(d, 11, 11), { eyes: 'happy', mouth: 'o', blush: true }, { fx: 'heart', lines: ['빼빼로 게임 할래?', '빼빼로 사 왔어!'] }),
+  SX('halloween', '할로윈', '10월 31일', d => md(d, 10, 31), { eyes: 'happy', mouth: 'open', arms: 'up' }, { fx: 'excl', lines: ['트릭 오어 트릿!', '간식 안 주면 장난칠 거야!'] }),
+  SX('sakura', '벚꽃 엔딩', '4월 낮', (d, h) => d.getMonth() === 3 && h >= 10 && h < 18, { eyes: 'happy', mouth: 'smile' }, { prop: 'sakuraPot', fx: 'sparkle', lines: ['벚꽃 보러 가자!', '꽃잎 떨어지는 거 예쁘다..'] }),
+  SX('fullMoon', '보름달 소원', '보름달 뜨는 밤', (d, h) => h >= 20 && h < 24 && fullMoon(d), { eyes: 'blink', mouth: 'smile' }, { fx: 'sparkle', move: 'window', lines: ['보름달이다..|소원 빌자', '달이 엄청 밝아!'] }),
+  SX('weekendLie', '주말 늦잠', '주말 아침 9시쯤 자고 있으면', (d, h) => (d.getDay() === 0 || d.getDay() === 6) && h === 9 && state.asleep, { eyes: 'sleep', mouth: 'o' }, { asleepOk: true, fx: 'z', lines: ['주말엔.. 늦잠이지..', '5분만.. 아니 1시간만..'] }),
+  SX('boredTalk', '혼잣말', '오래 혼자 두면', () => idleFor(240000), { eyes: 'dot', mouth: 'o' }, { lines: ['심심해.. {you} 뭐해?', '혼자 노는 것도 지겹다..'] }),
+  SX('selfie', '셀카 타임', '오후 4~6시', (d, h) => h >= 16 && h < 18 && state.level >= 3, { eyes: 'happy', mouth: 'smile', arms: 'upR' }, { prop: 'iconCamera', fx: 'sparkle', lines: ['오늘 얼굴 괜찮은데? 찰칵', '셀카 찍었다 {laugh}'] }),
+  SX('sneeze', '에취!', '추운 계절에 가끔', d => (d.getMonth() >= 10 || d.getMonth() <= 1) && Math.random() < 0.15, { eyes: 'blink', mouth: 'open' }, { fx: 'excl', move: 'shake', lines: ['에취!!', '에.. 에.. 에취!|누가 내 얘기 하나'] }),
+  SX('hiccup', '딸꾹질', '밥 먹은 직후', () => ((state.recentFood || []).slice(-1)[0] || { t: 0 }).t > Date.now() - 10 * MIN && Math.random() < 0.3, { eyes: 'dot', mouth: 'o' }, { fx: 'excl', move: 'hop', lines: ['딸꾹! 딸꾹!', '딸꾹질이 안 멈춰..|딸꾹'] }),
+  SX('shootingStar', '별똥별', '맑은 새벽 1시쯤', (d, h) => h === 1 && !state.asleep && weatherToday() !== 'rain', { eyes: 'happy', mouth: 'o' }, { fx: 'sparkle', move: 'window', lines: ['방금 별똥별 봤어!!', '소원 빌었어..|비밀이야'] }),
+  SX('rainbow', '무지개', '비 오는 날 오후 늦게', (d, h) => weatherToday() === 'rain' && h >= 16 && h < 19, { eyes: 'happy', mouth: 'open', arms: 'upR' }, { fx: 'sparkle', move: 'window', lines: ['무지개 떴다!!', '비 그치니까 무지개!'] }),
+  SX('hum', '콧노래', '기분이 아주 좋을 때 가끔', () => state.fun >= 85 && Math.random() < 0.2, { eyes: 'happy', mouth: 'smile' }, { fx: 'note', move: 'sway', lines: ['흥얼흥얼~♪', '룰루랄라~'] }),
+  SX('spaceOut', '멍때리기', '오후에 가만히 두면', (d, h) => h >= 15 && h < 17 && idleFor(120000), { eyes: 'dot', mouth: 'neutral' }, { lines: ['......(멍)', '아무 생각 없는 중..'] }),
+  SX('clover', '네잎클로버', '낮에 아주 가끔', (d, h) => h >= 10 && h < 17 && Math.random() < 0.03, { eyes: 'happy', mouth: 'open', arms: 'upR' }, { prop: 'sprout', fx: 'sparkle', lines: ['네잎클로버 찾았다!!', '오늘 운 좋을 것 같아 {laugh}'] }),
+  SX('umbrella', '우산 챙겨', '비 오는 아침', (d, h) => weatherToday() === 'rain' && h >= 7 && h < 10, { eyes: 'open', mouth: 'o', arms: 'upR' }, { fx: 'excl', lines: ['오늘 비 온대! 우산 꼭 챙겨', '나가기 전에 우산!'] }),
+  SX('mosquito', '모기 사냥', '여름밤', (d, h) => d.getMonth() >= 5 && d.getMonth() <= 7 && h >= 22 && !state.asleep, { eyes: 'sulk', mouth: 'pout', arms: 'up' }, { fx: 'excl', move: 'shake', lines: ['모기 잡았다!!', '앵앵 소리 때문에 못 자..'] }),
+  SX('heatwave', '더위 먹음', '여름 오후', (d, h) => d.getMonth() >= 5 && d.getMonth() <= 7 && h >= 13 && h < 17, { eyes: 'blink', mouth: 'wavy' }, { prop: 'fan', fx: 'sweat', lines: ['너무 더워..', '녹는다 녹아..'] }),
+  SX('breath', '입김 호호', '겨울 아침', (d, h) => (d.getMonth() === 11 || d.getMonth() <= 1) && h >= 7 && h < 10, { eyes: 'happy', mouth: 'o' }, { fx: 'steam', lines: ['호~ 입김 나온다', '손 시려.. 호호'] }),
+  SX('snowJoy', '첫눈 콩콩', '눈 오는 날', () => snowNow(), { eyes: 'happy', mouth: 'open', arms: 'up' }, { prop: 'snowman', fx: 'sparkle', move: 'hop', lines: ['눈 온다!!', '눈사람 만들자!'] }),
+  SX('lateDance', '혼자 신나는 밤', '밤 10시쯤 기분 좋으면', (d, h) => h === 22 && state.fun >= 70 && !state.asleep, { eyes: 'happy', mouth: 'open', arms: 'upL' }, { fx: 'note', move: 'sway', lines: ['아무도 안 보지..?|둠칫둠칫', '혼자 춤추는 중이었어..'] }),
+  SX('missYou', '사진 보며 웃기', '오래 안 왔다 오면', () => idleFor(30 * 60000), { eyes: 'happy', mouth: 'smile', blush: true }, { prop: 'couplePhoto', fx: 'heart', lines: ['{you} 사진 보고 있었어', '보고 싶었어..'] }),
+];
+for (const S of NEW_SECRETS) if (!SECRETS.some(x => x.id === S.id)) SECRETS.push(S);
+{
+  const lifeFace0 = lifeFace;
+  lifeFace = function (now) {
+    if (anim.type === 'sx' && anim.data) { const f = Object.assign({ eyes: 'happy', mouth: 'smile' }, anim.data.face); return f; }
+    return lifeFace0.apply(this, arguments);
+  };
+  const lifeMove0 = lifeMove;
+  lifeMove = function (now) {
+    if (anim.type === 'sx' && anim.data) {
+      const m = anim.data.move, k = animK(now), t = now - anim.start;
+      if (m === 'nod') return { dx: 0, dy: Math.floor(t / 600) % 2 };
+      if (m === 'hop') return { dx: 0, dy: Math.floor(t / 220) % 2 ? -2 : 0 };
+      if (m === 'jump') return { dx: 0, dy: Math.floor(t / 300) % 2 ? -3 : 0 };
+      if (m === 'shake') return { dx: [-1, 1, -1, 0][Math.floor(t / 90) % 4], dy: 0 };
+      if (m === 'sway') return { dx: [-1, 0, 1, 0][Math.floor(t / 300) % 4], dy: 0 };
+      if (m === 'window' || m === 'left') { const to = m === 'window' ? -5 : -10, d = to - homeX(), e = k < 0.2 ? k / 0.2 : k > 0.8 ? (1 - k) / 0.2 : 1; return { dx: Math.round(d * e), dy: 0 }; }
+      return null;
+    }
+    return lifeMove0.apply(this, arguments);
+  };
+  const lifeOverlay0 = lifeOverlay;
+  lifeOverlay = function (cx, cy, now) {
+    const r = lifeOverlay0.apply(this, arguments);
+    if (anim.type === 'sx' && anim.data) {
+      const S = anim.data;
+      if (S.prop && ITEMS[S.prop]) { const g = ITEMS[S.prop], w = g[0].length, h = g.length, sc = Math.min(1, 12 / w, 12 / h); bx.drawImage(item(S.prop), cx + 21, cy + 26 - Math.round(h * sc), Math.round(w * sc), Math.round(h * sc)); }
+      if (S.fx && ITEMS[S.fx] && Math.random() < 0.08) spawn(S.fx, cx + rand(4, 26), cy + rand(0, 10), rand(-4, 4), -rand(5, 9), 1000);
+    }
+    return r;
+  };
+}
+
+// ===================== 안 들어온 날도 일기: 기다리고 그리워한 하루 =====================
+// 마지막으로 놀아 준 날과 오늘 사이에 빈 날이 있으면, 그날들 일기를 쓴다. 날짜로 정해지니까 다시 열어도 같은 글
+const mrng = seed => { let x = (hashStr(seed) >>> 0) || 1; return () => ((x = (Math.imul(x, 1103515245) + 12345) >>> 0) / 4294967296); };
+function missText(k, nth, total) {
+  const you = youName(), r = mrng(k + 'miss'), P = [], pk = a => a[Math.floor(r() * a.length)];
+  const [y, m, d] = k.split('-').map(Number), day = new Date(y, m - 1, d), wd = day.getDay(), w = weatherOn(k);
+  const yi = josa(you, '이', '가'), yl = josa(you, '을', '를'), yr = josa(you, '이랑', '랑');
+  P.push(pk([
+    '오늘은 ' + you + yi + ' 안 왔다.', '하루 종일 ' + you + yl + ' 기다렸다.', '문 쪽만 계속 쳐다봤다.', '오늘도 ' + you + ' 소식이 없다.',
+    '아침부터 ' + you + ' 오나 귀 기울이고 있었다.', '오늘은 혼자였다.', you + yi + ' 오는 소리가 들린 것 같았는데 아니었다.',
+  ]));
+  if (wd === 0 || wd === 6) P.push(pk(['주말인데.. ' + you + yr + ' 놀고 싶었다.', '주말이라 바쁜가 보다.', '주말엔 같이 늦잠 자고 싶었는데.']));
+  else P.push(pk([you + ' 일하느라 바쁘겠지. 힘내!', '평일이라 정신없겠지.', '밥은 잘 챙겨 먹었으려나.', '오늘 하루 힘들진 않았을까.']));
+  const alone = [
+    w === 'rain' ? '비가 와서 창밖만 보다가 하루가 갔다.' : w === 'sunny' ? '날씨가 좋아서 같이 산책 가고 싶었다.' : '하늘이 흐려서 괜히 기분도 흐렸다.',
+    '냉장고에 있는 거 혼자 먹었다. 같이 먹으면 더 맛있는데.', '혼자 춤 연습했다. 다음에 보여 줘야지.', '그림 그리면서 시간 보냈다. ' + you + ' 얼굴도 그려 봤다.',
+    '방 정리를 했다. ' + you + yi + ' 오면 깨끗한 방 보여 줘야지.', '노래 들으면서 뒹굴뒹굴했다.', '창밖 구름 모양 구경했다. 하트 모양도 있었다!', '낮잠을 잤는데 꿈에 ' + you + yi + ' 나왔다.',
+    '우리 사진 다시 봤다. 히히.', '혼자 끝말잇기 했다. 재미없다.',
+  ];
+  if (hasCat()) alone.push(catName() + josa(catName(), '이랑', '랑') + ' 둘이 놀았다. ' + catName() + josa(catName(), '도', '도') + ' ' + you + ' 보고 싶은가 보다.', catName() + josa(catName(), '이', '가') + ' 내 옆에 붙어서 같이 기다려 줬다.');
+  P.push(pk(alone));
+  if (r() < 0.6) P.push(pk(alone.filter(t => !P.includes(t))));
+  const streak = nth + 1;
+  P.push(streak >= 4 ? pk(['벌써 ' + streak + '일째다. 많이 보고 싶다.', '보고 싶어서 ' + you + ' 이름 계속 불러 봤다.', '기다리는 건 자신 있어. 계속 기다릴게.', '혹시 아픈 건 아니지..? 걱정된다.'])
+    : streak >= 2 ? pk(['이틀 연속 못 봤다. 보고 싶다..', '내가 뭐 잘못했나..?', you + ' 목소리 듣고 싶다.', '심심해서 ' + you + ' 생각만 했다.'])
+    : pk(['조금 심심했다.', '내일은 오겠지?', '오늘 하루가 엄청 길었다.', '그래도 괜찮아. 바빴을 테니까.']));
+  P.push(pk(['내일은 꼭 와!', you + ' 꿈 꿨으면 좋겠다.', '잘 자, ' + you + '.', '보고 싶어.', '오면 엄청 반겨 줘야지.', '내일은 같이 놀자.']));
+  return P.join(' ');
+}
+function missDiary(fromK, toK) {
+  const s = state, kd = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+  const a = kd(fromK), b = kd(toK), days = [];
+  for (let t = new Date(a.getFullYear(), a.getMonth(), a.getDate() + 1); t < b && days.length < 60; t.setDate(t.getDate() + 1)) days.push(dayKey(t.getTime()));
+  const recent = days.slice(-30); s.diary = s.diary || {};
+  recent.forEach((k, i) => { if (!(s.diary[k] && s.diary[k].t)) s.diary[k] = { t: missText(k, i, recent.length), w: weatherOn(k), m: null, miss: 1 }; });
+  if (recent.length) save();
+}
+{
+  const dayLog0 = dayLog;
+  dayLog = function () {
+    const s = state, old = s && s.dayLog && s.dayLog.k, k = lifeToday();
+    const r = dayLog0.apply(this, arguments);
+    if (old && old !== k) { try { missDiary(old, k); } catch (e) { /* 다음에 */ } }
+    return r;
+  };
+}
+
+// ===================== 삐졌다고 말할 땐 삐진 얼굴 =====================
+const sulkyText = t => { t = String(t || ''); return !/안 삐졌|풀렸|나 ?봐|삐질 거/.test(t) && (/^(흥|ㅡㅡ|시러|몰라몰라|서운)/.test(t) || /삐졌|삐짐/.test(t)); };
+{
+  const say0 = say;
+  say = function (t, ms) {
+    const r = say0.apply(this, arguments);
+    try { if (state && !state.asleep && sulkyText(t) && (!anim.type || ['pet', 'love', 'kiss', 'kissShy', 'kissBack', 'cheer', 'idle', 'happy'].includes(anim.type))) startAnim('pout', Math.max(1400, Math.min(3000, ms || 1800))); } catch (e) { /* */ }
+    return r;
+  };
+}
+
+// ===================== 시계: 기분 변화 · 디저트 · 사용법 =====================
+{
+  const updateUI0 = updateUI;
+  updateUI = function () { try { funFatigue(); } catch (e) { /* */ } return updateUI0.apply(this, arguments); };
+  const lifeTick0 = lifeTick;
+  lifeTick = function () {
+    const r = lifeTick0.apply(this, arguments);
+    try { maybeBlueDay(); maybeOops(); dessertTick(); } catch (e) { /* */ }
+    return r;
+  };
+  setTimeout(() => { try { maybeTutorial(); } catch (e) { /* */ } }, 3500);
+}
+
+// ===================== 0.6.6: 일하는 거 구경하기 · 도시락 먹는 모습 =====================
+// 일 보내 놓으면 활동하기(또는 방에 뜨는 '일하러 갔어' 꼬리표)에서 일터를 볼 수 있다. 직업마다 다른 곳, 하는 일마다 조금씩 다른 모습.
+// 도시락을 보내 두면 일하다가 꺼내서 하나씩 먹는다.
+const WV = { on: false, start: 0, last: 0, sayAt: 0, eatFrom: 0, eatIdx: -1, said: '' };
+const WVW = 64, WVH = 56, WVF = 44; // 일터 그림 크기, 바닥 높이
+function wvR(x, c, X, Y, w, h) { x.fillStyle = c; x.fillRect(X, Y, w, h); }
+function wvItem(x, k, X, Y, max = 16) { const g = ITEMS[k]; if (!g) return; const w = g[0].length, h = g.length, s = Math.min(1, max / w, max / h); x.drawImage(item(k), X, Y - Math.round(h * s), Math.round(w * s), Math.round(h * s)); }
+function wvWall(x, wall, floor, line) { wvR(x, wall, 0, 0, WVW, WVF); wvR(x, floor, 0, WVF, WVW, WVH - WVF); if (line) wvR(x, line, 0, WVF, WVW, 1); }
+function wvWin(x, X, Y, w, h, night) { wvR(x, '#5b5466', X - 1, Y - 1, w + 2, h + 2); wvR(x, night ? '#2e3558' : '#bfe3f7', X, Y, w, h); wvR(x, night ? '#4f5a8c' : '#9cc7e6', X, Y + h - 4, w, 4); for (let i = 0; i < w; i += 5) wvR(x, night ? '#ffd86b' : '#7f97b2', X + i + 1, Y + h - 3 - (i % 3), 2, 3); wvR(x, '#5b5466', X + Math.floor(w / 2), Y, 1, h); }
+function wvDesk(x, X, w, c = '#c99a6a', d = '#a87c52') { wvR(x, c, X, 33, w, 3); wvR(x, d, X, 36, w, 1); wvR(x, d, X + 1, 37, 2, WVF - 37); wvR(x, d, X + w - 3, 37, 2, WVF - 37); }
+function wvMonitor(x, X, Y, t, code) { wvR(x, '#2b2230', X, Y, 14, 10); wvR(x, code ? '#1d2433' : '#d8ecff', X + 1, Y + 1, 12, 8); if (code) for (let i = 0; i < 4; i++) wvR(x, ['#7cc46b', '#8fd3ff', '#ffd86b', '#ff9fc6'][(i + Math.floor(t / 700)) % 4], X + 2 + (i % 2) * 2, Y + 2 + i * 2, 4 + ((i * 3 + Math.floor(t / 400)) % 5), 1); else for (let i = 0; i < 3; i++) wvR(x, '#97b3df', X + 2, Y + 2 + i * 2, 6 + (i % 2) * 3, 1); wvR(x, '#2b2230', X + 6, Y + 10, 2, 2); }
+function wvBoard(x, X, Y, w, h, green) { wvR(x, '#8a6a4a', X - 1, Y - 1, w + 2, h + 2); wvR(x, green ? '#3f6b52' : '#f4f6f8', X, Y, w, h); for (let i = 0; i < 3; i++) wvR(x, green ? '#e9f1ea' : '#7f97b2', X + 2, Y + 2 + i * 3, w - 6 - (i * 3) % 7, 1); }
+function wvPeople(x, X, c, t, n = 2) { for (let i = 0; i < n; i++) { const bob = Math.floor((t + i * 400) / 600) % 2; wvR(x, '#3a3546', X + i * 9 + 1, 30 + bob, 6, 5); wvR(x, '#fde3cf', X + i * 9 + 2, 33 + bob, 4, 3); wvR(x, c[i % c.length], X + i * 9, 36, 8, 8); } }
+const wvHas = re => re.test((state.work && state.work.name) || '');
+// 장면: bg(그리기, 시간) · pose(시간) → 큐삐 모습 · at 큐삐 x · sit 앉았나 · fg 앞에 그릴 것 · say 혼잣말
+const WV_SCENES = {
+  office: { bg(x, t) { wvWall(x, '#dfe6ee', '#b9bfcc', '#9aa1b0'); wvWin(x, 4, 6, 20, 14, isNight()); if (wvHas(/회의|미팅/)) { wvBoard(x, 36, 8, 22, 13); wvPeople(x, 40, ['#5a6f9a', '#8f7d68'], t); } else wvItem(x, 'plant', 50, WVF, 12); if (wvHas(/회식/)) { wvR(x, '#c99a6a', 6, 34, 52, 3); wvItem(x, 'samgyeop', 12, 34); wvItem(x, 'beer', 44, 34, 8); } },
+    at: 18, sit: true, pose: t => wvHas(/회의|미팅/) ? { eyes: Math.floor(t / 2400) % 3 ? 'open' : 'blink', mouth: 'neutral', arms: 'down' } : { eyes: 'dot', mouth: 'neutral', arms: Math.floor(t / 180) % 2 ? 'cover' : 'down' },
+    fg(x, t) { if (!wvHas(/회의|미팅|회식/)) { wvDesk(x, 6, 54); wvMonitor(x, 46, 23, t); wvItem(x, 'coffee', 8, 33, 8); } }, say: ['메일 답장 중..', '보고서 거의 다 썼다', '커피 한 잔 더..', '팀장님 지나가신다 쉿'] },
+  developer: { bg(x, t) { wvWall(x, '#2f3447', '#3b3f52', '#4b5066'); wvWin(x, 44, 6, 16, 12, true); wvItem(x, 'speaker', 6, WVF, 10); },
+    at: 16, sit: true, pose: t => ({ eyes: wvHas(/장애|버그/) && Math.floor(t / 1500) % 2 ? 'sulk' : 'dot', mouth: wvHas(/장애/) ? 'wavy' : 'neutral', arms: Math.floor(t / 140) % 2 ? 'cover' : 'down' }),
+    fg(x, t) { wvDesk(x, 0, 64, '#4b4f63', '#363a4c'); wvMonitor(x, 1, 23, t, true); wvMonitor(x, 49, 23, t + 300, true); wvItem(x, 'coffee', 17, 33, 7); if (wvHas(/장애/) && Math.floor(t / 300) % 2) wvR(x, '#e2484f', 0, 0, WVW, 1); }, say: ['빌드 돌아가는 중..', '왜 되지..? 왜 안 되지..?', '테스트 통과!!', '커밋 메시지 뭐라고 쓰지'] },
+  designer: { bg(x, t) { wvWall(x, '#fff1e6', '#e8d3c0', '#d4b99f'); wvItem(x, 'artFrame', 6, 22, 14); wvItem(x, 'poster', 44, 22, 12); },
+    at: 16, sit: true, pose: t => ({ eyes: 'happy', mouth: 'smile', arms: Math.floor(t / 300) % 2 ? 'upR' : 'cover' }),
+    fg(x, t) { wvDesk(x, 6, 54); wvItem(x, 'drawingTablet', 8, 34, 14); wvMonitor(x, 47, 23, t); }, say: ['색 고르는 중..', '이 시안 예쁘다', '폰트 뭐 쓰지', '수정 사항 반영 중'] },
+  univ: { bg(x, t) { if (wvHas(/카페/)) return WV_SCENES.service.bg(x, t); wvWall(x, '#efe4cf', '#b99a76', '#9c7f5f'); if (wvHas(/도서관|과제/)) { wvItem(x, 'bookshelf', 4, WVF, 18); wvItem(x, 'bookshelf', 44, WVF, 18); } else { wvBoard(x, 18, 4, 28, 12, true); wvPeople(x, 4, ['#7b8fbf', '#c98aa0'], t); } },
+    at: 18, sit: true, pose: t => wvHas(/카페/) ? WV_SCENES.service.pose(t) : { eyes: Math.floor(t / 3000) % 4 === 3 ? 'sleep' : 'dot', mouth: 'neutral', arms: Math.floor(t / 900) % 2 ? 'cover' : 'down' },
+    fg(x, t) { if (wvHas(/카페/)) return WV_SCENES.service.fg(x, t); wvDesk(x, 14, 36, '#d4b48a', '#b0905f'); wvItem(x, 'iconDiary', 40, 33, 8); }, say: ['필기 중..', '교수님 말 너무 빨라', '과제 마감 언제였지', '조금 졸려..'] },
+  student: { bg(x, t) { wvWall(x, '#e6efe0', '#b99a76', '#9c7f5f'); wvBoard(x, 16, 4, 32, 13, true); wvPeople(x, 2, ['#3a4d74', '#3a4d74'], t); },
+    at: 18, sit: true, pose: t => ({ eyes: Math.floor(t / 2800) % 5 === 4 ? 'sleep' : 'dot', mouth: 'neutral', arms: Math.floor(t / 900) % 2 ? 'cover' : 'down' }),
+    fg(x, t) { wvItem(x, 'schoolDesk', 18, WVF, 28); }, say: ['선생님 보신다..', '점심 뭐 나오지', '이거 시험에 나온대', '쉬는 시간 언제야'] },
+  grad: { bg(x, t) { wvWall(x, '#eef3f6', '#c9d2da', '#aeb8c3'); wvItem(x, 'chalkboard', 40, 26, 20); },
+    at: 14, sit: false, pose: t => ({ eyes: 'dot', mouth: 'o', arms: Math.floor(t / 500) % 2 ? 'upR' : 'down' }),
+    fg(x, t) { wvDesk(x, 6, 40, '#f4f6f8', '#c9d2da'); for (let i = 0; i < 3; i++) { const X = 12 + i * 10, lvl = 2 + ((Math.floor(t / 500) + i) % 4); wvR(x, '#cfe8ef', X, 26, 5, 7); wvR(x, ['#7cc46b', '#ff9fc6', '#8fd3ff'][i], X, 33 - lvl, 5, lvl); if (Math.floor(t / 300 + i) % 4 === 0) wvR(x, '#ffffff', X + 2, 24, 1, 1); } }, say: ['결과가.. 이상한데', '논문 한 편만 더 읽자', '교수님 메일 왔다..', '실험 잘 되게 해 주세요'] },
+  jobseeker: { bg(x, t) { if (wvHas(/면접/)) { wvWall(x, '#e7e2ee', '#b8b1c6', '#9e96b0'); wvPeople(x, 38, ['#2b2a30', '#2b2a30', '#55525f'], t, 3); wvR(x, '#8a6a4a', 36, 34, 28, 2); } else { wvWall(x, '#f4ead8', '#c9b28e', '#ad9672'); wvWin(x, 40, 6, 18, 12); } },
+    at: () => (wvHas(/면접/) ? 6 : 16), sit: true, pose: t => wvHas(/면접/) ? { eyes: 'open', mouth: Math.floor(t / 400) % 3 ? 'smile' : 'open', arms: 'down' } : { eyes: 'dot', mouth: 'neutral', arms: Math.floor(t / 200) % 2 ? 'cover' : 'down' },
+    fg(x, t) { if (!wvHas(/면접/)) { wvDesk(x, 6, 54); wvMonitor(x, 46, 23, t); wvItem(x, 'paper', 8, 33, 8); } }, say: ['자기소개 연습 중..', '합격하게 해 주세요', '이번엔 될 거야!', '떨린다..'] },
+  medical: { bg(x, t) { wvWall(x, '#f2f8fb', '#d6e6ee', '#b8cfdb'); wvR(x, '#e2484f', 8, 8, 6, 2); wvR(x, '#e2484f', 10, 6, 2, 6); wvR(x, '#ffffff', 36, 30, 24, 6); wvR(x, '#c9d6e2', 36, 36, 24, 2); wvR(x, '#8fd3ff', 36, 29, 8, 3); },
+    at: 14, sit: false, pose: t => ({ eyes: 'open', mouth: 'smile', arms: Math.floor(t / 900) % 2 ? 'upR' : 'down' }),
+    fg(x, t) { wvItem(x, 'medicalKit', 2, WVF, 12); }, say: ['환자분 괜찮으세요?', '차트 정리해야지', '오늘 바쁘다..', '손 씻고 오자'] },
+  teacher: { bg(x, t) { wvWall(x, '#e6efe0', '#b99a76', '#9c7f5f'); wvBoard(x, 4, 4, 36, 14, true); },
+    at: 36, sit: false, pose: t => ({ eyes: 'happy', mouth: Math.floor(t / 350) % 2 ? 'open' : 'smile', arms: Math.floor(t / 700) % 2 ? 'upL' : 'down' }),
+    fg(x, t) { wvPeople(x, 2, ['#3a4d74', '#c98aa0', '#7cc46b'], t, 3); }, say: ['자 여기 보세요~', '숙제 검사하자!', '질문 있는 사람?', '다들 잘하네!'] },
+  service: { bg(x, t) { wvWall(x, '#f6e7d3', '#a8825c', '#8a6a4a'); wvItem(x, 'coffeeMachine', 4, 33, 14); wvR(x, '#5c3c29', 20, 6, 28, 9); for (let i = 0; i < 3; i++) wvR(x, '#f6e7d3', 23, 8 + i * 2, 12 + (i % 2) * 6, 1); },
+    at: 18, sit: false, pose: t => ({ eyes: 'happy', mouth: 'smile', arms: Math.floor(t / 400) % 2 ? 'cover' : 'upR' }),
+    fg(x, t) { wvR(x, '#c99a6a', 0, 34, WVW, 10); wvR(x, '#a87c52', 0, 34, WVW, 1); wvItem(x, 'register', 44, 34, 12); wvItem(x, 'coffee', 30, 34, 8); }, say: ['어서 오세요~', '아이스 아메리카노 나왔습니다!', '주문 밀렸다..', '감사합니다~'] },
+  shift: { bg(x, t) { wvWall(x, '#d9dde3', '#9aa1b0', '#7f8695'); for (let i = 0; i < 3; i++) { wvR(x, '#55525f', 4 + i * 20, 10, 16, 14); for (let j = 0; j < 4; j++) wvR(x, (Math.floor(t / 300) + i + j) % 3 ? '#7cc46b' : '#e2484f', 6 + i * 20 + j * 3, 12, 2, 2); wvR(x, '#8fd3ff', 6 + i * 20, 16, 12, 6); } },
+    at: 18, sit: false, pose: t => ({ eyes: 'dot', mouth: 'neutral', arms: Math.floor(t / 800) % 2 ? 'upR' : 'down' }), fg() {}, say: ['이상 없음!', '계기판 확인 중', '교대까지 조금만 더', '졸면 안 돼..'] },
+  military: { bg(x, t) { wvR(x, '#bfe3f7', 0, 0, WVW, 30); wvR(x, '#6f8d4f', 0, 30, WVW, WVH - 30); wvItem(x, 'tent', 40, 36, 20); },
+    at: t => (wvHas(/행군|훈련|체력/) ? (Math.floor(t / 60) % 60) - 14 : 14), sit: false, pose: t => ({ eyes: 'open', mouth: 'neutral', arms: Math.floor(t / 250) % 2 ? 'upL' : 'upR' }), fg() {}, say: ['충성!', '하나 둘! 하나 둘!', '전역까지 며칠이더라', 'PX 가고 싶다'] },
+  freelance: { bg(x, t) { WV_SCENES.service.bg(x, t); },
+    at: 16, sit: true, pose: t => ({ eyes: 'dot', mouth: 'neutral', arms: Math.floor(t / 160) % 2 ? 'cover' : 'down' }),
+    fg(x, t) { wvDesk(x, 6, 54); wvMonitor(x, 46, 23, t); wvItem(x, 'coffee', 8, 33, 8); }, say: ['마감 지켜야 해..', '입금 확인!!', '클라이언트 피드백 왔다', '카페 와이파이 최고'] },
+  creator: { bg(x, t) { wvWall(x, '#f7e1ea', '#d9b6c4', '#c49aab'); wvItem(x, 'cameraTripod', 44, WVF, 18); wvR(x, Math.floor(t / 500) % 2 ? '#e2484f' : '#7f1f2a', 52, 16, 2, 2); wvR(x, '#fff7c2', 2, 6, 10, 10); wvR(x, '#f7e1ea', 4, 8, 6, 6); },
+    at: 14, sit: false, pose: t => ({ eyes: 'happy', mouth: Math.floor(t / 300) % 2 ? 'open' : 'smile', arms: Math.floor(t / 600) % 3 === 0 ? 'up' : 'upR' }), fg(x, t) { if (wvHas(/라이브|댓글/)) for (let i = 0; i < 3; i++) wvItem(x, 'heart', 4 + ((Math.floor(t / 200) + i * 7) % 12), 30 - ((Math.floor(t / 90) + i * 9) % 20), 6); }, say: ['구독 좋아요 눌러 주세요!', '편집 언제 다 하지', '오늘 조회수 잘 나왔다', '안녕하세요 여러분~'] },
+  self: { bg(x, t) { wvWall(x, '#fff3dc', '#c9a27a', '#a8825c'); wvR(x, '#e2484f', 0, 0, WVW, 5); for (let i = 0; i < WVW; i += 8) wvR(x, '#ffffff', i, 0, 4, 5); wvItem(x, 'shoppingBags', 4, 33, 12); },
+    at: 22, sit: false, pose: t => ({ eyes: 'happy', mouth: 'smile', arms: Math.floor(t / 600) % 2 ? 'upR' : 'down' }),
+    fg(x, t) { wvR(x, '#c99a6a', 0, 34, WVW, 10); wvItem(x, 'register', 40, 34, 12); wvPeople(x, 50, ['#7b8fbf'], t, 1); }, say: ['사장님 오늘 장사 잘 되네', '어서 오세요!', '단골 손님 오셨다', '정산 해야지..'] },
+  chef: { bg(x, t) { wvWall(x, '#eef2f2', '#c9d2d2', '#aeb8b8'); for (let i = 0; i < WVW; i += 6) wvR(x, '#dfe6e6', i, 0, 1, WVF); wvItem(x, 'kitchen', 40, 30, 22); },
+    at: 4, sit: false, pose: t => ({ eyes: 'happy', mouth: Math.floor(t / 400) % 2 ? 'open' : 'smile', arms: Math.floor(t / 220) % 2 ? 'upR' : 'cover' }),
+    fg(x, t) { wvR(x, '#9aa1b0', 38, 34, 22, 3); wvR(x, '#55525f', 42, 29, 12, 5); wvR(x, '#2b2230', 41, 29, 1, 2); if (Math.random() < 0.25) spawnWV('steam', 44 + rand(0, 6), 26); }, say: ['불 조절 중..', '간 딱 맞다!', '주문 들어왔어요!', '오늘의 메뉴는 파스타'] },
+  athlete: { bg(x, t) { wvR(x, '#bfe3f7', 0, 0, WVW, 24); wvR(x, '#c4553f', 0, 24, WVW, WVH - 24); for (let i = 0; i < 3; i++) wvR(x, '#f4f6f8', 0, 30 + i * 6, WVW, 1); },
+    at: t => (Math.floor(t / 45) % 80) - 16, sit: false, pose: t => ({ eyes: 'happy', mouth: 'open', arms: Math.floor(t / 150) % 2 ? 'upL' : 'upR' }), fg() {}, say: ['한 바퀴 더!', '기록 갱신 가자!', '스트레칭 먼저..', '헉헉..'] },
+  artist: { bg(x, t) { wvWall(x, '#fbf3ec', '#d9c3ad', '#c0a68b'); wvItem(x, 'artFrame', 4, 24, 14); },
+    at: 10, sit: false, pose: t => ({ eyes: 'happy', mouth: 'smile', arms: Math.floor(t / 350) % 2 ? 'upR' : 'down' }),
+    fg(x, t) { wvItem(x, 'easel', 36, WVF, 24); }, say: ['영감이 떠올랐어!', '이 색 너무 좋다', '조금만 더 다듬자', '전시 잘 됐으면'] },
+  rest: { bg(x, t) { if (wvHas(/장보기|은행|심부름|알바/)) { wvR(x, '#bfe3f7', 0, 0, WVW, 30); wvR(x, '#d6d0c4', 0, 30, WVW, WVH - 30); wvR(x, '#f4ead8', 4, 8, 24, 22); wvR(x, '#e2484f', 4, 8, 24, 4); wvR(x, '#9cc7e6', 8, 16, 8, 8); wvR(x, '#f4ead8', 36, 12, 24, 18); wvR(x, '#5a6f9a', 36, 12, 24, 3); } else { wvWall(x, '#fde7ee', '#e8c9d2', '#d9b0bd'); wvR(x, '#c8dff0', 40, 26, 16, 10); wvR(x, '#ffffff', 42, 28, 4, 3); wvR(x, '#ff9fc6', 48, 29, 5, 3); } },
+    at: t => (wvHas(/장보기|은행|심부름|알바/) ? (Math.floor(t / 70) % 80) - 16 : 14), sit: false, pose: t => ({ eyes: 'happy', mouth: 'smile', arms: Math.floor(t / 400) % 2 ? 'cover' : 'down' }), fg() {}, say: ['금방 끝내고 갈게!', '룰루랄라~', '이것만 하면 끝', '심부름 완료!'] },
+};
+let wvParts = [];
+function spawnWV(k, X, Y, life = 900) { wvParts.push({ k, x: X, y: Y, vy: -rand(5, 9), life }); }
+(function wvDom() {
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="wvBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="wvTitle">' +
+    '<h2 id="wvTitle">일하는 거 구경하기</h2><p class="shop-hint" id="wvInfo" style="margin:0 0 8px"></p>' +
+    '<div style="position:relative;width:min(100%,320px);margin:0 auto"><canvas id="wvCv" width="64" height="56" style="display:block;width:100%;image-rendering:pixelated;border-radius:14px" aria-label="일터 모습"></canvas>' +
+    '<div class="bubble" id="wvBubble" style="bottom:auto;top:6%;font-size:14px"></div></div>' +
+    '<div class="gbar" style="margin:10px 0 4px"><i id="wvBar" style="width:0%"></i></div>' +
+    '<div class="photo-btns"><button type="button" class="close" id="wvLunch">도시락 보내기</button><button type="button" class="close" id="wvClose">닫기</button></div></div></div>');
+  $('wvClose').onclick = () => { WV.on = false; closeSheets(); };
+  $('wvLunch').onclick = () => { WV.on = false; closeSheets(); if (typeof openLunch === 'function') openLunch(); };
+  // 활동하기 창에 '구경하기' 카드
+  const openAct0 = openAct;
+  openAct = function () {
+    const r = openAct0.apply(this, arguments);
+    if (workAway() && !document.querySelector('#actList [data-act="watchWork"]')) $('actList').insertAdjacentHTML('afterbegin', '<button type="button" class="gcard" data-act="watchWork"><img class="px" src="' + (icons.iconWork || '') + '" alt=""><div><b>일하는 거 구경하기</b><small>' + esc(state.work.name) + ' 하는 중. 몰래 보러 가자</small></div></button>');
+    return r;
+  };
+  $('actList').addEventListener('click', e => { const b = e.target.closest('[data-act="watchWork"]'); if (!b) return; e.stopPropagation(); openWorkView(); }, true);
+  const tag = $('workTag'); if (tag) { tag.style.cursor = 'pointer'; tag.addEventListener('click', e => { if (workAway()) { e.stopPropagation(); openWorkView(); } }); }
+})();
+// 도시락 보낸 시각을 적어 둔다 (일터에서 꺼내 먹는 순서)
+{
+  const lunchWatch = setInterval(() => { const w = state && state.work; if (w && w.lunch && w.lunch.length && !w.lunchAt) { w.lunchAt = Date.now(); save(); } }, 1000);
+}
+function openWorkView() {
+  if (!workAway()) return toast('지금은 일하러 안 갔어');
+  closeSheets(); Object.assign(WV, { on: true, start: performance.now(), last: 0, sayAt: performance.now() + 900, eatFrom: 0, eatIdx: -1, said: '' }); wvParts = [];
+  track('watchWork'); openSheet('wvBack'); requestAnimationFrame(wvLoop);
+}
+function wvLunchState(now) {
+  const w = state.work; if (!w || !w.lunch || !w.lunch.length || w.lunchEaten) return null;
+  if (!WV.eatFrom) WV.eatFrom = now + 2500; // 보고 있으면 조금 있다가 도시락을 꺼낸다
+  const k = now - WV.eatFrom; if (k < 0) return null;
+  const i = Math.floor(k / 3600);
+  if (i >= w.lunch.length) {
+    w.lunchEaten = Date.now(); track('lunchWatch'); save();
+    wvSay(pick(['도시락 다 먹었다! 고마워', '맛있게 잘 먹었어!!', youName() + ' 도시락 최고야']));
+    return null;
+  }
+  if (i !== WV.eatIdx) { WV.eatIdx = i; const f = FOODS.find(x => x.key === w.lunch[i]); if (f) wvSay(i === 0 ? pick(['도시락이다!! ' + youName() + josa(youName(), '이', '가') + ' 싸 줬어', '점심시간! 도시락 먹자']) : fillName(pick(f.lines || ['맛있다']), f.name)); }
+  return { k: w.lunch[i], t: k % 3600 };
+}
+function wvSay(t) { const b = $('wvBubble'); b.textContent = t; b.classList.add('show'); WV.said = t; clearTimeout(WV.sayT); WV.sayT = setTimeout(() => b.classList.remove('show'), 2600); }
+function wvLoop(now) {
+  if (!WV.on || !$('wvBack').classList.contains('show')) { WV.on = false; return; }
+  if (!workAway()) { WV.on = false; closeSheets(); toast('일 끝나고 집에 왔어!'); return; }
+  const w = state.work, job = WV_SCENES[w.job] ? w.job : 'rest', S = WV_SCENES[job], t = now - WV.start;
+  const cv = $('wvCv'), x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+  const dt = Math.min(0.05, (now - (WV.last || now)) / 1000); WV.last = now;
+  x.clearRect(0, 0, WVW, WVH);
+  S.bg(x, t);
+  const eat = wvLunchState(now), wear = JOB_WEAR[job] && OUTFITS.some(o => o.id === JOB_WEAR[job]) ? JOB_WEAR[job] : state.outfit;
+  let at = typeof S.at === 'function' ? S.at(t) : typeof S.at === 'number' ? S.at : 16; if (eat) at = 16;
+  at = Math.max(-16, Math.min(WVW - 16, at));
+  const opt = eat ? { sit: true, eyes: eat.t < 1200 ? 'happy' : 'happy', mouth: Math.floor(eat.t / 260) % 2 ? 'chew' : 'smile', arms: 'cover', blush: true }
+    : Object.assign({ blush: false }, S.pose(t)), sit = eat || S.sit;
+  if (sit) opt.sit = true;
+  const spr = kyuppiFull(Object.assign({ outfit: wear, headgear: 'none' }, opt));
+  x.drawImage(spr, at, WVF - 40 + (sit ? 0 : 0));
+  if (eat) { wvR(x, '#c99a6a', 6, 38, 52, 3); wvR(x, '#a87c52', 6, 41, 52, 1); wvR(x, '#2b2230', 21, 33, 22, 6); wvR(x, '#ffffff', 22, 34, 20, 4); wvR(x, '#ff9fc6', 22, 34, 20, 1); wvItem(x, eat.k, 26, 38, 9); if (Math.random() < 0.08) spawnWV('steam', 40 + rand(0, 4), 33, 350); }
+  else S.fg(x, t);
+  wvParts = wvParts.filter(p => (p.life -= dt * 1000) > 0); for (const p of wvParts) { p.y += p.vy * dt; if (ITEMS[p.k]) x.drawImage(item(p.k), Math.round(p.x), Math.round(p.y)); }
+  if (!eat && now > WV.sayAt) { WV.sayAt = now + rand(5000, 8000); wvSay(pick(S.say)); }
+  const total = Math.max(1, w.until - w.at), left = Math.max(0, w.until - Date.now());
+  $('wvInfo').textContent = JOB_LABEL[job] + ' · ' + w.name + ' 하는 중 · ' + fmtMin(left) + ' 뒤에 와' + (w.lunch && w.lunch.length ? (w.lunchEaten ? ' · 도시락 다 먹었어' : ' · 도시락 있음') : '');
+  $('wvBar').style.width = Math.round((1 - left / total) * 100) + '%';
+  $('wvLunch').hidden = !!(w.lunch && w.lunch.length);
+  requestAnimationFrame(wvLoop);
+}
+
+// ===================== 0.6.6: 뽑기 가게 (옷 뽑기 · 가구 뽑기) + 테두리 스티커 =====================
+// 등급 3단계: 일반 · 레어 · 전설. 꽝도 있다 (코인 · 음식 · 스티커). 10번 안에 레어 이상 한 번은 꼭 나온다.
+// 뽑기에서만 나오는 옷·가구가 있다 (상점·장터에선 안 팜). 전설은 입거나 두면 반짝이고, 가지고 놀 때 반응이 더 크다.
+const GACHA = {
+  outfit: { name: '옷 뽑기', body: '#ff9fc6', dark: '#d9607f', L: ['vampire', 'hanbok', 'kimono', 'devil'], R: ['skiwear', 'coat', 'puffer', 'dogOnesie', 'cardigan', 'earrings', 'mustache', 'goggles', 'lightStick', 'beret'] },
+  furn: { name: '가구 뽑기', body: '#86c6a9', dark: '#4f9a7a', L: ['piano', 'fishbowl', 'popcornMachine', 'bunkBed'], R: ['vinyl', 'consoleSet', 'beanbag', 'perfume', 'albumShelf', 'moodLamp', 'lantern', 'worldMap', 'rugFur', 'winArch'] },
+};
+const GACHA_COST = 80;
+const GACHA_ONLY = new Set([].concat(GACHA.outfit.L, GACHA.outfit.R, GACHA.furn.L, GACHA.furn.R));
+window.GACHA_ONLY_SET = GACHA_ONLY;
+const RARITY = { N: { name: '일반', c: '#ffffff', d: '#c9cbd8', glow: '#ffffff' }, R: { name: '레어', c: '#9cc0ff', d: '#5a7fe0', glow: '#bcd6ff' }, L: { name: '전설', c: '#ffd86b', d: '#e0a93a', glow: '#fff2b3' } };
+const rarityOf = id => (GACHA.outfit.L.includes(id) || GACHA.furn.L.includes(id) ? 'L' : GACHA.outfit.R.includes(id) || GACHA.furn.R.includes(id) ? 'R' : null);
+const STICKERS = ['heart', 'iconStar', 'sparkle', 'iconCat', 'note', 'cloud', 'strawberry', 'macaron', 'icecream', 'cake', 'giftBox', 'iconKiss', 'snowman', 'plant', 'teddy', 'capybara', 'frogPlush', 'cookie', 'watermelon', 'bingsu', 'sakuraMochi', 'riceBall', 'tangerine', 'iconCamera', 'miniCrown', 'feather', 'bubbleTea', 'donut'];
+const gachaCats = kind => kind === 'outfit' ? [[OUTFITS, 'outfit'], [HEADS, 'head'], [ACCS, 'acc']] : [[FURN, 'furn']];
+function gachaFind(id) { for (const k of ['outfit', 'furn']) for (const [L, cat] of gachaCats(k)) { const x = L.find(i => i.id === id); if (x) return [x, cat]; } return null; }
+function gachaPool(kind, tier) {
+  if (tier !== 'N') return GACHA[kind][tier].filter(id => gachaFind(id));
+  const out = []; for (const [L] of gachaCats(kind)) for (const x of L) if (x.price && !GACHA_ONLY.has(x.id) && !(typeof MARKET_ONLY !== 'undefined' && MARKET_ONLY.has(x.id)) && (!x.season || inSeason(x))) out.push(x.id);
+  return out;
+}
+// 상점·장터에서 뽑기 전용은 뺀다 (이미 가진 건 그대로 보인다)
+{
+  const shopList1 = shopList;
+  shopList = function () { return shopList1.apply(this, arguments).filter(x => !(GACHA_ONLY.has(x.id) && !state.owned.includes(x.id))); };
+}
+function gachaState() { const s = state; s.gacha = s.gacha || {}; s.gacha.pity = s.gacha.pity || { outfit: 0, furn: 0 }; s.stickers = s.stickers || {}; return s.gacha; }
+const gachaFree = () => gachaState().free !== moreDay();
+function gachaRoll(kind) {
+  const g = gachaState(), pity = (g.pity[kind] || 0) + 1, r = Math.random();
+  let tier = pity >= 10 ? (r < 0.2 ? 'L' : 'R') : r < 0.05 ? 'L' : r < 0.25 ? 'R' : r < 0.7 ? 'N' : 'X';
+  g.pity[kind] = tier === 'R' || tier === 'L' ? 0 : pity;
+  g.n = (g.n || 0) + 1;
+  if (tier === 'X') {
+    const k = Math.random();
+    if (k < 0.4) { const c = Math.round(rand(10, 40)); return { tier, type: 'coin', n: c, name: '코인 ' + c + '개', icon: 'iconCoin' }; }
+    if (k < 0.7) { const open = FOODS.filter(f => typeof foodOpen === 'function' ? foodOpen(f) : true), f = pick(open.length ? open : FOODS); return { tier, type: 'food', key: f.key, name: f.name, icon: f.key }; }
+    const st = pick(STICKERS.filter(k2 => ITEMS[k2])); return { tier, type: 'sticker', key: st, name: '스티커', icon: st };
+  }
+  const pool = gachaPool(kind, tier), id = pick(pool), [x, cat] = gachaFind(id);
+  return { tier, type: 'item', id, cat, x, name: x.name, dup: state.owned.includes(id) };
+}
+function gachaGive(res) {
+  const s = state;
+  if (res.type === 'coin') { addCoins(res.n); return '코인 ' + res.n + '개 받았어'; }
+  if (res.type === 'food') { s.fridge = s.fridge || {}; s.fridge[res.key] = (s.fridge[res.key] || 0) + 1; return res.name + ' 냉장고에 넣었어'; }
+  if (res.type === 'sticker') { gachaState(); s.stickers[res.key] = (s.stickers[res.key] || 0) + 1; return '테두리에 붙일 스티커! (설정 → 방 테두리 꾸미기)'; }
+  if (res.dup) { const c = { N: 30, R: 60, L: 150 }[res.tier]; addCoins(c); return '이미 있어서 코인 ' + c + '개로 바꿨어'; }
+  s.owned.push(res.id); track('gachaItem'); if (res.tier === 'L') track('gachaL'); if (res.tier === 'R') track('gachaR');
+  const tab = shopTab; shopTab = res.cat; const msg = equip(res.x); shopTab = tab;
+  return msg;
+}
+// ---------- 가게 화면 ----------
+const GC = { kind: 'outfit', phase: 'idle', t0: 0, res: null, taps: 0, shake: 0, caps: [], last: 0, open: 0, color: null };
+(function gachaDom() {
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="gachaBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="gachaTitle">' +
+    '<div class="shop-top"><h2 id="gachaTitle">뽑기 가게</h2><span class="coin-have"><img class="px" data-icon="iconCoin" alt=""><b id="gachaCoins">0</b></span></div>' +
+    '<div class="chat-tabs" id="gachaTabs" role="tablist"><button type="button" role="tab" data-g="outfit" aria-selected="true">옷 뽑기</button><button type="button" role="tab" data-g="furn" aria-selected="false">가구 뽑기</button></div>' +
+    '<div style="position:relative;width:min(100%,280px);margin:6px auto 0"><canvas id="gachaCv" width="64" height="72" style="display:block;width:100%;image-rendering:pixelated;touch-action:none;border-radius:16px" aria-label="뽑기 기계"></canvas>' +
+    '<div id="gachaBanner" class="gacha-banner" hidden></div></div>' +
+    '<p class="shop-hint" id="gachaHint" style="text-align:center;margin:8px 0 4px"></p>' +
+    '<div class="photo-btns"><button type="button" class="close gacha-go" id="gachaGo">뽑기</button><button type="button" class="close" id="gachaClose">닫기</button></div>' +
+    '<p class="shop-hint" id="gachaOdds" style="font-size:11px;margin:6px 0 0"></p></div></div>');
+  const st = document.createElement('style');
+  st.textContent = '.gacha-go{background:#ff9fc6!important;font-weight:700}.gacha-banner{position:absolute;left:50%;top:6%;transform:translateX(-50%);padding:4px 12px;border-radius:999px;font-weight:800;font-size:14px;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.2)}' +
+    '.gacha-banner.N{background:#fff;color:#55525f}.gacha-banner.R{background:#5a7fe0;color:#fff}.gacha-banner.L{background:linear-gradient(90deg,#ffd86b,#fff2b3,#ffd86b);color:#7a4e1e;animation:glint 1.2s infinite}.gacha-banner.X{background:#eadfd2;color:#85707c}' +
+    '@keyframes glint{50%{filter:brightness(1.25)}}.wcard .rare{font-style:normal;font-size:10px;padding:2px 5px;border-radius:6px;background:#5a7fe0;color:#fff}.wcard .rare.L{background:#e0a93a}';
+  document.head.appendChild(st);
+  $('gachaTabs').onclick = e => { const b = e.target.closest('[data-g]'); if (!b || GC.phase !== 'idle' && GC.phase !== 'done') return; GC.kind = b.dataset.g; gachaReset(); };
+  $('gachaClose').onclick = () => { GC.on = false; closeSheets(); };
+  $('gachaGo').onclick = gachaGo;
+  $('gachaCv').addEventListener('pointerdown', e => { e.preventDefault(); gachaTap(); });
+  // 상점 탭 줄 맨 앞에 '뽑기'
+  const tabs = $('shopTabs'); if (tabs) {
+    tabs.insertAdjacentHTML('afterbegin', '<button type="button" role="tab" data-tab="gacha" aria-selected="false" id="shopGachaTab">뽑기</button>');
+    $('shopGachaTab').addEventListener('click', e => { e.stopPropagation(); openGacha(); }, true);
+  }
+})();
+function openGacha(kind) {
+  closeSheets(); if (kind) GC.kind = kind; GC.on = true; gachaReset(); openSheet('gachaBack'); requestAnimationFrame(gachaLoop);
+}
+function gachaReset() {
+  Object.assign(GC, { phase: 'idle', res: null, taps: 0, shake: 0, open: 0, color: null });
+  GC.caps = Array.from({ length: 16 }, (_, i) => ({ x: 20 + (i * 37) % 24, y: 14 + (i * 13) % 18, c: ['#ff9fc6', '#8fd3ff', '#ffd86b', '#7cc46b', '#c9b6ff', '#ffffff'][i % 6] }));
+  document.querySelectorAll('#gachaTabs [data-g]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.g === GC.kind)));
+  $('gachaBanner').hidden = true; gachaUI();
+}
+function gachaUI() {
+  const free = gachaFree(), g = gachaState(), left = 10 - (g.pity[GC.kind] || 0);
+  $('gachaCoins').textContent = state.coins;
+  $('gachaGo').textContent = GC.phase === 'done' ? '한 번 더' : free ? '오늘 무료 1회!' : '뽑기 (' + GACHA_COST + '코인)';
+  $('gachaGo').disabled = !(GC.phase === 'idle' || GC.phase === 'done');
+  if (GC.phase === 'idle') $('gachaHint').textContent = GACHA[GC.kind].name + ' · ' + (left <= 1 ? '이번엔 레어 이상 확정!' : left + '번 안에 레어 이상 하나는 꼭 나와');
+  $('gachaOdds').textContent = '전설 5% · 레어 20% · 일반 45% · 꽝 30% (코인·음식·스티커). 뽑기에서만 나오는 ' + (GC.kind === 'outfit' ? '옷' : '가구') + ': ' + GACHA[GC.kind].L.concat(GACHA[GC.kind].R).map(id => (gachaFind(id) || [{}])[0].name).filter(Boolean).slice(0, 6).join(', ') + ' 등';
+}
+function gachaGo() {
+  if (!(GC.phase === 'idle' || GC.phase === 'done')) return;
+  if (GC.phase === 'done') gachaReset();
+  const g = gachaState(), free = gachaFree();
+  if (!free && state.coins < GACHA_COST) { toast('하트 코인이 ' + (GACHA_COST - state.coins) + '개 모자라'); sfx.sad(); return; }
+  if (free) g.free = moreDay(); else addCoins(-GACHA_COST);
+  GC.res = gachaRoll(GC.kind); track('gacha'); save();
+  // 캡슐 색: 처음엔 흰색. 레어·전설은 두드리다가 색이 바뀌기도 한다 (두근두근)
+  const t = GC.res.tier; GC.color = t === 'L' ? (Math.random() < 0.6 ? 'N' : 'R') : t === 'R' ? (Math.random() < 0.5 ? 'N' : 'R') : 'N';
+  GC.phase = 'crank'; GC.t0 = performance.now(); gachaUI();
+  $('gachaHint').textContent = '드르륵.. 드르륵..';
+  [0, 280, 560].forEach((d, i) => beep(220 + i * 30, 0.06, 'square', 0.04, d / 1000));
+}
+function gachaTap() {
+  if (GC.phase === 'idle') return gachaGo();
+  if (GC.phase !== 'capsule') return;
+  GC.taps++; GC.shake = performance.now();
+  const t = GC.res.tier;
+  beep(700 + GC.taps * 160, 0.05, 'triangle', 0.05);
+  if (GC.taps === 2 && GC.color !== t && t !== 'X') { GC.color = t; GC.flash = performance.now(); beep(1175, 0.08, 'triangle', 0.05); beep(1568, 0.1, 'triangle', 0.05, 0.1); $('gachaHint').textContent = t === 'L' ? '어?! 금색으로 변했다!!' : '앗! 색이 변했어!'; }
+  else if (GC.taps < 3) $('gachaHint').textContent = ['톡..', '톡톡..', '한 번 더!'][GC.taps] || '톡';
+  if (GC.taps >= 3) { GC.phase = 'open'; GC.t0 = performance.now(); gachaReveal(); }
+}
+function gachaReveal() {
+  const r = GC.res, msg = gachaGive(r), B = $('gachaBanner');
+  B.className = 'gacha-banner ' + r.tier; B.textContent = r.tier === 'X' ? '꽝! ' + (r.type === 'sticker' ? '스티커' : r.name) : RARITY[r.tier].name + ' · ' + r.name + (r.dup ? ' (중복)' : '');
+  B.hidden = false;
+  $('gachaHint').textContent = msg;
+  if (r.tier === 'L') { [784, 988, 1175, 1568, 1976].forEach((f, i) => beep(f, 0.09, 'triangle', 0.05, i * 0.1)); setTimeout(() => { if (!state.asleep) { startAnim('cheer', 1800); say(pick(['전설이다!!!', '대박!! 이거 진짜 귀해', '꺄 전설 나왔어!!']), 2600); } }, 400); }
+  else if (r.tier === 'R') [880, 1175, 1568].forEach((f, i) => beep(f, 0.08, 'triangle', 0.045, i * 0.09));
+  else if (r.tier === 'N') beep(988, 0.08, 'triangle', 0.04);
+  else beep(392, 0.1, 'triangle', 0.04);
+  GC.phase = 'done'; afterAction(); gachaUI();
+}
+function gachaDrawItem(x, r, cx, cy, sc) {
+  if (r.type === 'item' && r.cat !== 'furn') {
+    const o = { outfit: state.outfit, headgear: 'none', eyes: 'happy', mouth: 'open', arms: 'up', blush: true };
+    if (r.cat === 'outfit') o.outfit = r.id; else if (r.cat === 'head') o.headgear = r.id; else o[r.id] = true;
+    const spr = kyuppiFull(o); x.drawImage(spr, Math.round(cx - 16 * sc), Math.round(cy - 22 * sc), Math.round(32 * sc), Math.round(40 * sc)); return;
+  }
+  const k = r.type === 'item' ? r.id : r.icon; const g = ITEMS[k]; if (!g) return;
+  const w = g[0].length, h = g.length, s = Math.min(1.6, 28 / w, 26 / h) * sc;
+  x.drawImage(item(k), Math.round(cx - w * s / 2), Math.round(cy - h * s / 2), Math.round(w * s), Math.round(h * s));
+}
+function gachaCapsule(x, cx, cy, rad, col, open) {
+  const C = RARITY[col] || RARITY.N;
+  x.fillStyle = '#2b2230'; x.beginPath(); x.arc(cx, cy - open, rad + 1, Math.PI, 0); x.fill(); x.beginPath(); x.arc(cx, cy + open, rad + 1, 0, Math.PI); x.fill();
+  x.fillStyle = C.c; x.beginPath(); x.arc(cx, cy - open, rad, Math.PI, 0); x.fill();
+  x.fillStyle = '#f7f7fb'; x.beginPath(); x.arc(cx, cy + open, rad, 0, Math.PI); x.fill();
+  x.fillStyle = C.d; x.fillRect(cx - rad, cy - open - 1, rad * 2, 1);
+  x.fillStyle = 'rgba(255,255,255,.7)'; x.fillRect(cx - Math.round(rad * 0.5), cy - open - Math.round(rad * 0.6), Math.max(1, Math.round(rad * 0.3)), Math.max(1, Math.round(rad * 0.3)));
+}
+function gachaLoop(now) {
+  if (!GC.on || !$('gachaBack').classList.contains('show')) { GC.on = false; return; }
+  const cv = $('gachaCv'), x = cv.getContext('2d'), M = GACHA[GC.kind], k = now - GC.t0;
+  x.imageSmoothingEnabled = false; x.clearRect(0, 0, 64, 72);
+  // 가게 배경
+  x.fillStyle = '#fff3dc'; x.fillRect(0, 0, 64, 72); x.fillStyle = '#ffe6ed'; for (let i = 0; i < 64; i += 8) x.fillRect(i, 0, 4, 72);
+  x.fillStyle = '#c99a6a'; x.fillRect(0, 66, 64, 6);
+  if (GC.phase === 'idle' || GC.phase === 'crank' || GC.phase === 'drop') {
+    const shaking = GC.phase === 'crank' ? Math.sin(now / 30) * 1.5 : 0;
+    // 몸통
+    x.fillStyle = '#2b2230'; x.fillRect(13, 39, 38, 28); x.fillStyle = M.body; x.fillRect(14, 40, 36, 26); x.fillStyle = M.dark; x.fillRect(14, 62, 36, 4);
+    x.fillStyle = '#2b2230'; x.fillRect(26, 56, 12, 8); x.fillStyle = '#55525f'; x.fillRect(27, 57, 10, 6); // 나오는 곳
+    x.fillStyle = '#2b2230'; x.fillRect(40, 44, 6, 2); x.fillStyle = '#ffd86b'; x.fillRect(41, 44, 4, 1); // 코인 넣는 곳
+    // 손잡이 (돌아간다)
+    const ang = GC.phase === 'crank' ? Math.min(3, k / 300) * Math.PI * 0.66 : 0;
+    x.fillStyle = '#2b2230'; x.beginPath(); x.arc(24, 49, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = '#f7f7fb'; x.beginPath(); x.arc(24, 49, 5, 0, Math.PI * 2); x.fill();
+    x.strokeStyle = M.dark; x.lineWidth = 2; x.beginPath(); x.moveTo(24 - Math.cos(ang) * 4, 49 - Math.sin(ang) * 4); x.lineTo(24 + Math.cos(ang) * 4, 49 + Math.sin(ang) * 4); x.stroke();
+    // 유리 돔 + 캡슐
+    x.fillStyle = '#2b2230'; x.beginPath(); x.arc(32, 24, 18, 0, Math.PI * 2); x.fill(); x.fillStyle = '#e9f6ff'; x.beginPath(); x.arc(32, 24, 17, 0, Math.PI * 2); x.fill();
+    for (const c of GC.caps) { const j = GC.phase === 'crank' ? Math.round(Math.sin(now / 50 + c.x) * 2) : Math.round(Math.sin(now / 900 + c.x) * 0.6); x.fillStyle = '#2b2230'; x.beginPath(); x.arc(c.x + 4 + shaking, c.y + 4 + j, 4, 0, Math.PI * 2); x.fill(); x.fillStyle = c.c; x.beginPath(); x.arc(c.x + 4 + shaking, c.y + 4 + j, 3, Math.PI, 0); x.fill(); x.fillStyle = '#f7f7fb'; x.beginPath(); x.arc(c.x + 4 + shaking, c.y + 4 + j, 3, 0, Math.PI); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(21, 12, 3, 6); x.fillRect(19, 18, 2, 3);
+    x.fillStyle = '#2b2230'; x.fillRect(22, 40, 20, 2);
+    if (GC.phase === 'crank' && k > 1000) { GC.phase = 'drop'; GC.t0 = now; beep(523, 0.05, 'square', 0.03); beep(392, 0.06, 'square', 0.03, 0.08); }
+    if (GC.phase === 'drop') { // 캡슐이 떨어져서 통통 튄다
+      const p = Math.min(1, k / 900), bounce = Math.abs(Math.sin(p * Math.PI * 2.5)) * (1 - p) * 8;
+      gachaCapsule(x, 32, Math.round(60 - bounce), 4, GC.color, 0);
+      if (k > 1100) { GC.phase = 'capsule'; GC.t0 = now; $('gachaHint').textContent = '캡슐이 나왔어! 톡톡 세 번 눌러서 열어 봐'; }
+    }
+  } else {
+    // 캡슐 크게 + 열기
+    const flash = GC.flash && now - GC.flash < 500 ? 1 - (now - GC.flash) / 500 : 0;
+    const tier = GC.phase === 'capsule' ? GC.color : GC.res.tier === 'X' ? 'N' : GC.res.tier, C = RARITY[tier] || RARITY.N;
+    if (GC.phase !== 'capsule' && GC.res.tier !== 'X' && GC.res.tier !== 'N') { // 빛줄기
+      x.save(); x.translate(32, 34); x.rotate(now / 1600); x.fillStyle = C.glow; for (let i = 0; i < 8; i++) { x.rotate(Math.PI / 4); x.globalAlpha = 0.55; x.beginPath(); x.moveTo(0, 0); x.lineTo(-5, -48); x.lineTo(5, -48); x.fill(); } x.restore(); x.globalAlpha = 1;
+    }
+    if (GC.phase === 'capsule') {
+      const sh = now - GC.shake < 260 ? Math.round(Math.sin(now / 20) * 2) : 0, pulse = GC.color !== 'N' ? Math.sin(now / 160) * 0.8 : 0;
+      if (GC.color !== 'N') { x.fillStyle = C.glow; x.globalAlpha = 0.35 + 0.2 * Math.sin(now / 200); x.beginPath(); x.arc(32, 36, 20, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+      gachaCapsule(x, 32 + sh, 36, Math.round(13 + pulse), GC.color, 0);
+      x.fillStyle = '#2b2230'; for (let i = 0; i < GC.taps; i++) x.fillRect(26 + i * 5 + sh, 30 + (i % 2) * 2, 2, 1); // 금 가는 자국
+    } else {
+      const o = Math.min(10, k / 40);
+      gachaCapsule(x, 32, 50, 10, tier, o);
+      const rise = Math.min(1, k / 500), sc = (0.6 + 0.4 * rise) * (GC.res.type === 'item' && GC.res.cat !== 'furn' ? 1.3 : 1);
+      gachaDrawItem(x, GC.res, 32, 36 - rise * 6, sc);
+      if (GC.res.tier !== 'X' && Math.random() < (GC.res.tier === 'L' ? 0.5 : 0.25)) { const a = Math.random() * Math.PI * 2, rr = rand(10, 24); x.fillStyle = Math.random() < 0.5 ? '#ffffff' : C.c; x.fillRect(Math.round(32 + Math.cos(a) * rr), Math.round(32 + Math.sin(a) * rr), 1, 1); }
+    }
+    if (flash) { x.fillStyle = 'rgba(255,255,255,' + flash + ')'; x.fillRect(0, 0, 64, 72); }
+  }
+  requestAnimationFrame(gachaLoop);
+}
+// ---------- 레어·전설: 반짝반짝 + 가지고 놀 때 더 크게 좋아함 ----------
+{
+  const lifeOverlay1 = lifeOverlay;
+  lifeOverlay = function (cx, cy, now) {
+    const r = lifeOverlay1.apply(this, arguments), s = state;
+    if (s.asleep || (typeof lifeHidden === 'function' && lifeHidden())) return r;
+    const worn = [s.outfit, s.headgear].concat(ACCS.filter(a => s[a.id]).map(a => a.id)), best = worn.some(id => rarityOf(id) === 'L') ? 'L' : worn.some(id => rarityOf(id) === 'R') ? 'R' : null;
+    if (best && Math.random() < (best === 'L' ? 0.05 : 0.015)) spawn('sparkle', cx + rand(2, 28), cy + rand(-2, 26), rand(-3, 3), -rand(3, 7), 900);
+    if (typeof furnRects === 'function' && Math.random() < 0.04) for (const f of furnRects()) { const t = rarityOf(f.id); if (t && Math.random() < (t === 'L' ? 0.6 : 0.25)) spawn('sparkle', f.x + rand(0, Math.max(1, f.w - 4)), f.y + rand(0, Math.max(1, f.h - 4)), rand(-2, 2), -rand(2, 5), 800); }
+    if (anim.type === 'idle' && anim.data && anim.data.act === 'furn' && rarityOf(anim.data.item) === 'L') {
+      if (!anim.data.rare) { anim.data.rare = 1; s.fun = clamp(s.fun + 6); setTimeout(() => { if (anim.type === 'idle' && anim.data && anim.data.rare === 1) { anim.data.rare = 2; say(pick(['역시 전설 가구는 달라!', '이거 진짜 최고야!', '이거 뽑아 줘서 고마워!!']), 2400); } }, 2500); }
+      if (Math.random() < 0.06) spawn(Math.random() < 0.5 ? 'heart' : 'sparkle', cx + rand(2, 28), cy + rand(0, 12), rand(-4, 4), -rand(6, 10), 1100);
+    }
+    return r;
+  };
+  // 옷장·상점 카드에 등급 딱지
+  const tagRare = () => document.querySelectorAll('#wardGrid [data-id], #shopGrid [data-id]').forEach(b => { const t = rarityOf(b.dataset.id); if (t && !b.querySelector('.rare')) b.insertAdjacentHTML('beforeend', '<i class="rare ' + t + '">' + RARITY[t].name + '</i>'); });
+  const renderWardrobe0 = renderWardrobe; renderWardrobe = function () { const r = renderWardrobe0.apply(this, arguments); tagRare(); return r; };
+  const renderShop0 = renderShop; renderShop = function () { const r = renderShop0.apply(this, arguments); tagRare(); return r; };
+}
+// ---------- 테두리 스티커: 뽑기에서 모아서 테두리에 붙인다 ----------
+const stkGet = () => frameGet().stickers || [];
+function stkOwned() { const s = state; gachaState(); const used = {}; for (const p of stkGet()) used[p.k] = (used[p.k] || 0) + 1; return Object.entries(s.stickers).map(([k, n]) => ({ k, n, left: n - (used[k] || 0) })).filter(o => o.n > 0 && ITEMS[o.k]); }
+function renderStickers() {
+  const b = document.querySelector('.bezel'); if (!b) return;
+  let L = b.querySelector('.stk-layer'); if (!L) { L = document.createElement('div'); L.className = 'stk-layer'; b.appendChild(L); }
+  L.innerHTML = stkGet().map((p, i) => '<img class="px stk" data-i="' + i + '" alt="" src="' + item(p.k).toDataURL() + '" style="left:' + p.x + '%;top:' + p.y + '%;width:' + (p.s || 22) + 'px">').join('');
+}
+(function stkDom() {
+  const st = document.createElement('style');
+  st.textContent = '.stk-layer{position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit}.stk-layer .stk{position:absolute;transform:translate(-50%,-50%);image-rendering:pixelated;filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}' +
+    'body.stk-edit .stk-layer{pointer-events:auto}body.stk-edit .stk-layer .stk{cursor:grab;outline:1px dashed rgba(255,255,255,.8)}' +
+    '#stkBar{position:fixed;left:0;right:0;top:0;z-index:250;background:var(--cream);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 0 rgba(0,0,0,.12);font-size:14px}' +
+    '#stkTray{position:fixed;left:0;right:0;bottom:0;z-index:250;background:var(--cream);padding:10px 10px calc(env(safe-area-inset-bottom) + 10px);display:flex;gap:8px;overflow-x:auto;box-shadow:0 -2px 0 rgba(0,0,0,.1)}' +
+    '#stkTray button{flex:0 0 auto;width:52px;height:52px;border-radius:12px;border:0;background:#fff;position:relative}#stkTray img{width:30px;image-rendering:pixelated}#stkTray b{position:absolute;right:3px;bottom:2px;font-size:10px}';
+  document.head.appendChild(st);
+  const sec = $('frPad') && $('frPad').closest('.fr-sec');
+  if (sec) sec.insertAdjacentHTML('afterend', '<div class="fr-sec"><b>스티커</b><p class="shop-hint" style="margin:0 0 8px" id="stkInfo"></p><button class="text-btn" id="stkBtn">테두리에 스티커 붙이기</button></div>');
+  if ($('stkBtn')) $('stkBtn').onclick = stkEdit;
+  const fb = $('frameBtn'); if (fb) fb.addEventListener('click', () => setTimeout(() => { const o = stkOwned(); if ($('stkInfo')) $('stkInfo').textContent = o.length ? '모은 스티커 ' + o.reduce((a, b) => a + b.n, 0) + '장. 붙이고 끌어서 옮겨' : '뽑기 꽝에서 스티커가 나와. 모아서 테두리에 붙여 봐'; }, 80));
+  const af = applyFrame; applyFrame = function () { const r = af.apply(this, arguments); try { renderStickers(); } catch (e) { /* */ } return r; };
+  renderStickers();
+})();
+let stkDrag = null;
+function stkEdit() {
+  closeSheets(); document.body.classList.add('stk-edit');
+  document.body.insertAdjacentHTML('beforeend', '<div id="stkBar"><span>스티커를 테두리에 붙여 봐 · 끌어서 옮기고, 밖으로 빼면 떼져 · 누르면 크기 바뀜</span><button class="text-btn" id="stkDone">다 했어</button></div><div id="stkTray"></div>');
+  $('stkDone').onclick = stkEnd; stkTray();
+  const L = document.querySelector('.bezel .stk-layer');
+  L.onpointerdown = e => { const im = e.target.closest('.stk'); if (!im) return; e.preventDefault(); stkDrag = { i: +im.dataset.i, el: im, moved: false, sx: e.clientX, sy: e.clientY }; try { L.setPointerCapture(e.pointerId); } catch (er) { /* */ } };
+  L.onpointermove = e => { if (!stkDrag) return; const r = document.querySelector('.bezel').getBoundingClientRect(); if (Math.hypot(e.clientX - stkDrag.sx, e.clientY - stkDrag.sy) > 4) stkDrag.moved = true; stkDrag.el.style.left = ((e.clientX - r.left) / r.width * 100) + '%'; stkDrag.el.style.top = ((e.clientY - r.top) / r.height * 100) + '%'; };
+  L.onpointerup = e => {
+    if (!stkDrag) return; const f = frameGet(), list = f.stickers || [], p = list[stkDrag.i], r = document.querySelector('.bezel').getBoundingClientRect();
+    if (p) {
+      if (!stkDrag.moved) p.s = { 22: 30, 30: 16, 16: 22 }[p.s || 22] || 22;
+      else { const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100; if (x < -8 || x > 108 || y < -8 || y > 108) list.splice(stkDrag.i, 1); else { p.x = Math.round(x * 10) / 10; p.y = Math.round(y * 10) / 10; } }
+      f.stickers = list; frameSave(f); renderStickers(); stkTray();
+    }
+    stkDrag = null;
+  };
+}
+function stkTray() {
+  const o = stkOwned();
+  $('stkTray').innerHTML = o.length ? o.map(s => '<button type="button" data-k="' + s.k + '"' + (s.left <= 0 ? ' disabled style="opacity:.4"' : '') + '><img alt="" src="' + item(s.k).toDataURL() + '"><b>' + s.left + '</b></button>').join('') : '<p class="shop-hint" style="margin:6px">아직 스티커가 없어. 뽑기 꽝에서 나와!</p>';
+  $('stkTray').onclick = e => { const b = e.target.closest('[data-k]'); if (!b || b.disabled) return; const f = frameGet(); f.stickers = (f.stickers || []).concat({ k: b.dataset.k, x: 10 + Math.round(Math.random() * 80), y: 4, s: 22 }); frameSave(f); renderStickers(); stkTray(); track('sticker'); sfx.tap(); };
+}
+function stkEnd() { document.body.classList.remove('stk-edit'); ['stkBar', 'stkTray'].forEach(id => { const el = $(id); if (el) el.remove(); }); const L = document.querySelector('.bezel .stk-layer'); if (L) { L.onpointerdown = L.onpointermove = L.onpointerup = null; } save(); }
+// ---------- 업적 ----------
+{
+  const A = (id, name, desc, key, n, coin) => ({ id, name, desc, test: () => st(key) >= n, prog: () => Math.min(n, st(key)) + ' / ' + n, coin });
+  for (const a of [A('gacha1', '첫 뽑기', '뽑기 처음 해 보기', 'gacha', 1, 10), A('gacha50', '뽑기 중독', '뽑기 50번', 'gacha', 50, 100), A('gachaR', '레어 당첨', '레어 뽑기', 'gachaR', 1, 30), A('gachaL', '전설의 손', '전설 뽑기', 'gachaL', 1, 100),
+    A('sticker10', '스티커 장인', '스티커 10번 붙이기', 'sticker', 10, 40), A('watchWork', '몰래 구경', '일하는 거 구경하기', 'watchWork', 1, 10), A('lunchWatch', '도시락 먹방', '보낸 도시락 먹는 거 보기', 'lunchWatch', 1, 20)])
+    if (!ACHS.some(x => x.id === a.id)) ACHS.push(a);
+}
+
+// ===================== 0.6.6: 새 미니게임 (참참참 · 리듬 쿵딱 · 야바위 · 낚시 · 기울여서 하트 모으기) =====================
+// 방 화면 대신 창 하나에서 따로 논다. 끝나면 다른 게임처럼 기분·애정도·코인(하루 정해진 판까지)을 받는다.
+const MG = { on: false, id: null, t0: 0, last: 0, score: 0, dur: 30000, s: {}, raf: 0 };
+const MGW = 64, MGH = 64;
+const MG_GAMES = [
+  { id: 'cham', name: '참참참', desc: '참참참! 손가락 방향 맞히기. 공격 한 번, 수비 한 번', icon: 'paperHand', dur: 0, cap: true, best: () => bestOf('cham') && '최고 기록 ' + bestOf('cham') + '점' },
+  { id: 'beat', name: '리듬 쿵딱', desc: '빨강은 쿵(왼쪽), 파랑은 딱(오른쪽). 북에 닿을 때 눌러', icon: 'note', dur: 32000, cap: true, best: () => bestOf('beat') && '최고 기록 ' + bestOf('beat') + '점' },
+  { id: 'shell', name: '야바위', desc: '하트가 든 컵을 잘 보고 맞히기. 점점 빨라져', icon: 'heart', dur: 0, cap: true, best: () => bestOf('shell') && '최고 기록 ' + bestOf('shell') + '번 맞힘' },
+  { id: 'fish', name: '낚시', desc: '찌가 쏙 들어가면 탭! 초록 칸에서 한 번 더 탭하면 낚아', icon: 'salmon', dur: 45000, cap: true, best: () => bestOf('fish') && '최고 기록 ' + bestOf('fish') + '점' },
+  { id: 'tilt', name: '기울여서 하트 모으기', desc: '폰을 기울여서 하트를 모아. 응아는 피해! (센서가 없으면 손가락으로)', icon: 'iconStar', dur: 30000, cap: true, best: () => bestOf('tilt') && '최고 기록 ' + bestOf('tilt') + '점' },
+];
+for (const g of MG_GAMES) if (!GAMES.some(x => x.id === g.id)) GAMES.push(g);
+// 아이콘이 아직 안 만들어진 그림(연어 등)은 그림에서 바로 만든다
+const iconOf = k => icons[k] || (ITEMS[k] ? (icons[k] = item(k).toDataURL()) : '');
+{ const rgl0 = renderGameList; renderGameList = function () { for (const g of GAMES) iconOf(g.icon); return rgl0.apply(this, arguments); }; }
+(function mgDom() {
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="mgBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mgTitle">' +
+    '<div class="shop-top"><h2 id="mgTitle">미니게임</h2><span class="coin-have" id="mgHud"></span></div>' +
+    '<div style="position:relative;width:min(100%,300px);margin:4px auto 0"><canvas id="mgCv" width="64" height="64" style="display:block;width:100%;image-rendering:pixelated;touch-action:none;border-radius:16px;background:#e4efd8" aria-label="미니게임 화면"></canvas>' +
+    '<div class="bubble" id="mgBubble" style="bottom:auto;top:4%;font-size:15px"></div></div>' +
+    '<p class="shop-hint" id="mgHint" style="text-align:center;margin:8px 0 4px"></p>' +
+    '<div class="photo-btns" id="mgBtns"></div>' +
+    '<div class="photo-btns"><button type="button" class="close" id="mgClose">그만하기</button></div></div></div>');
+  const st = document.createElement('style');
+  st.textContent = '#mgBtns button{font-size:18px;font-weight:800;min-height:56px}#mgBtns .red{background:#ff8f8f!important}#mgBtns .blue{background:#8fc0ff!important}#mgBtns:empty{display:none}';
+  document.head.appendChild(st);
+  $('mgClose').onclick = () => mgEnd(true);
+  $('gameList').addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (!b || !MG_GAMES.some(g => g.id === b.dataset.game)) return; e.stopPropagation(); mgStart(b.dataset.game); }, true);
+  const cv = $('mgCv'), P = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * MGW, y: (e.clientY - r.top) / r.height * MGH }; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); MG.down = P(e); mgTap(MG.down); });
+  cv.addEventListener('pointermove', e => { if (MG.down) MG.down = P(e); });
+  const up = () => { MG.down = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  window.addEventListener('deviceorientation', e => { if (e.gamma == null) return; MG.tiltAt = performance.now(); MG.gx = e.gamma; MG.gy = e.beta; });
+})();
+function mgSay(t, ms = 1600) { const b = $('mgBubble'); b.textContent = t; b.classList.add('show'); clearTimeout(MG.sayT); MG.sayT = setTimeout(() => b.classList.remove('show'), ms); }
+function mgBtns(list) { $('mgBtns').innerHTML = list.map(([k, label, cls]) => '<button type="button" class="close ' + (cls || '') + '" data-k="' + k + '">' + label + '</button>').join(''); $('mgBtns').onclick = e => { const b = e.target.closest('[data-k]'); if (b) mgKey(b.dataset.k); }; }
+function mgChar(x, o, X, Y, sc = 1) { const spr = kyuppiFull(Object.assign({}, wear(), { arms: 'down' }, o)); x.drawImage(spr, Math.round(X), Math.round(Y), Math.round(32 * sc), Math.round(40 * sc)); }
+function mgStart(id) {
+  closeSheets();
+  if (asleepBlock()) return;
+  const s = state;
+  if (s.energy < 15) { say(pick(LINES.tired)); sfx.sad(); return; }
+  if (typeof sickBlock === 'function' && sickBlock()) return;
+  const G = MG_GAMES.find(g => g.id === id);
+  Object.assign(MG, { on: true, id, t0: performance.now() + 1500, last: performance.now(), score: 0, dur: G.dur, s: {}, done: false });
+  $('mgTitle').textContent = G.name; $('mgHint').textContent = G.desc; $('mgBubble').classList.remove('show'); $('mgBtns').innerHTML = '';
+  MG_INIT[id](); openSheet('mgBack'); sfx.happy();
+  cancelAnimationFrame(MG.raf); MG.raf = requestAnimationFrame(mgLoop);
+}
+function mgEnd(quit) {
+  if (!MG.on) return; MG.on = false; cancelAnimationFrame(MG.raf); closeSheets();
+  if (quit && !MG.done) return;
+  const s = state, id = MG.id, sc = Math.round(MG.score), G = MG_GAMES.find(g => g.id === id);
+  const winAt = { cham: 3, beat: 30, shell: 3, fish: 12, tilt: 12 }[id] || 10, win = sc >= winAt;
+  s.fun = clamp(s.fun + (win ? 30 : 18)); s.energy = clamp(s.energy - 10); s.full = clamp(s.full - 5);
+  addLove(win ? 3 : 1); care(); const record = finishPlay(id, sc); if (typeof reqDone === 'function') reqDone('play'); track('mg_' + id);
+  const plays = ensureDaily().plays, ok = (plays[id] || 0) < PLAY_CAP; plays[id] = (plays[id] || 0) + 1;
+  const per = { cham: 4, beat: 0.5, shell: 4, fish: 1, tilt: 1 }[id] || 1, coins = ok ? Math.round(sc * per * coinMult()) : 0; if (coins) addCoins(coins);
+  startAnim(win ? 'cheer' : 'sad', 2200);
+  say((win ? pick(LINES.playWin) : pick(LINES.playLose)) + '  (' + G.name + ' ' + sc + '점' + (ok ? ', 코인 +' + coins : '') + ')', 3200);
+  if (record) toast('최고 기록! ' + sc + '점');
+  win ? sfx.happy() : sfx.sad(); afterAction();
+}
+function mgTap(p) { const f = MG_TAP[MG.id]; if (MG.on && f) f(p); }
+function mgKey(k) { const f = MG_KEY[MG.id]; if (MG.on && f) f(k); }
+function mgLoop(now) {
+  if (!MG.on || !$('mgBack').classList.contains('show')) { if (MG.on) mgEnd(true); return; }
+  const dt = Math.min(0.05, (now - MG.last) / 1000); MG.last = now;
+  const x = $('mgCv').getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, MGW, MGH);
+  const el = now - MG.t0;
+  MG_DRAW[MG.id](x, now, el, dt);
+  if (el < 0) { x.fillStyle = 'rgba(255,255,255,.65)'; x.fillRect(0, 26, 64, 12); x.fillStyle = '#3a2e3a'; x.font = 'bold 10px sans-serif'; x.textAlign = 'center'; x.fillText(String(Math.ceil(-el / 500)), 32, 35); }
+  const left = MG.dur ? Math.max(0, Math.ceil((MG.dur - Math.max(0, el)) / 1000)) : null;
+  $('mgHud').textContent = '점수 ' + Math.round(MG.score) + (left != null ? ' · ' + left + '초' : '');
+  if (MG.dur && el >= MG.dur && !MG.done) { MG.done = true; setTimeout(() => mgEnd(false), 400); }
+  if (MG.done && !MG.dur && !MG.endAt) MG.endAt = now + 1200;
+  if (MG.endAt && now > MG.endAt) { MG.endAt = 0; return mgEnd(false); }
+  MG.raf = requestAnimationFrame(mgLoop);
+}
+const MG_INIT = {}, MG_DRAW = {}, MG_TAP = {}, MG_KEY = {};
+// ---------- 참참참: 6판. 내가 공격(손가락) → 큐삐가 고개 돌림, 같은 쪽이면 1점 / 내가 수비(고개) → 다른 쪽이면 1점 ----------
+MG_INIT.cham = () => { MG.s = { round: 0, phase: 'ready', at: 0, me: null, kp: null, res: null }; mgBtns([['L', '◀ 왼쪽'], ['R', '오른쪽 ▶']]); mgSay('참참참 하자!'); chamNext(); };
+function chamNext() {
+  const S = MG.s; if (S.round >= 6) { MG.done = true; mgSay(MG.score >= 3 ? '졌다..! 너 잘한다' : '내가 이겼다 히히'); return; }
+  S.round++; S.attack = S.round % 2 === 1; S.phase = 'beat'; S.at = performance.now() + 300; S.me = null; S.kp = null; S.res = null;
+  $('mgHint').textContent = (S.attack ? '내가 공격! 손가락 방향을 골라' : '내가 수비! 고개 돌릴 방향을 골라') + ' (' + S.round + ' / 6)';
+}
+MG_KEY.cham = k => { const S = MG.s; if (S.phase !== 'beat' || S.me) return; S.me = k; beep(660, 0.04, 'square', 0.03); };
+MG_TAP.cham = p => MG_KEY.cham(p.x < 32 ? 'L' : 'R');
+MG_DRAW.cham = (x, now) => {
+  const S = MG.s; x.fillStyle = '#fde7ee'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#f7cad6'; x.fillRect(0, 52, 64, 12);
+  const k = now - S.at;
+  if (S.phase === 'beat') {
+    const beat = Math.floor(k / 450);
+    if (k > 0 && beat !== S.lastBeat && beat <= 2) { S.lastBeat = beat; mgSay(['참', '참', '참!'][beat], 420); beep([523, 523, 784][beat], 0.08, 'square', 0.04); }
+    if (beat >= 3) { // 결과
+      S.lastBeat = -1; S.kp = Math.random() < 0.5 ? 'L' : 'R'; S.me = S.me || (Math.random() < 0.5 ? 'L' : 'R');
+      const same = S.kp === S.me, win = S.attack ? same : !same; if (win) MG.score++;
+      S.res = win; S.phase = 'show'; S.at = now;
+      mgSay(S.attack ? (same ? '앗 걸렸다!!' : '피했지롱~') : (same ? '잡았다! 히히' : '피했네..!'), 1100); win ? beep(1175, 0.08, 'triangle', 0.05) : beep(330, 0.1, 'triangle', 0.04);
+    }
+  } else if (S.phase === 'show' && k > 1300) chamNext();
+  // 큐삐: 고개(몸)를 돌린 쪽으로 기울이고, 손가락은 화살표로
+  const look = S.phase === 'show' ? (S.attack ? S.kp : null) : null, point = S.phase === 'show' && !S.attack ? S.kp : null;
+  const dx = look === 'L' ? -7 : look === 'R' ? 7 : 0;
+  mgChar(x, { eyes: S.phase === 'show' ? (S.res ? (S.attack ? 'sulk' : 'happy') : (S.attack ? 'happy' : 'sulk')) : 'open', mouth: S.phase === 'show' ? 'open' : 'smile', arms: point ? (point === 'L' ? 'upL' : 'upR') : 'down' }, 16 + dx, 10);
+  const arrow = (X, Y, dir, c) => { // 큰 화살표 (몸통 + 세모 머리)
+    const s = dir === 'L' ? -1 : 1, px = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(s > 0 ? X + a : X - a - w, Y + b, w, h); };
+    px(-8, -2, 9, 5, '#2b2230'); px(-7, -1, 8, 3, c);
+    for (let i = 0; i < 6; i++) { px(1 + i, -5 + i, 1, 11 - i * 2, '#2b2230'); if (i < 5) px(1 + i, -4 + i, 1, 9 - i * 2, c); }
+  };
+  if (S.phase === 'show') { if (point) arrow(32, 6, point, '#ff9fc6'); if (S.me) arrow(32, 58, S.me, '#8fc0ff'); }
+  else if (S.me) arrow(32, 58, S.me, '#8fc0ff');
+};
+// ---------- 리듬 쿵딱: 왼쪽에서 오른쪽으로 오는 음표를 북 위치에서 누르기 ----------
+MG_INIT.beat = () => {
+  const notes = [], bpm = 112, beat = 60000 / bpm;
+  for (let i = 4; i < 56; i++) { if (Math.random() < 0.72) notes.push({ t: i * beat / 2 + 1500, k: Math.random() < 0.55 ? 'R' : 'B', hit: 0 }); }
+  MG.s = { notes, beat, combo: 0, fx: [], last: '' }; mgBtns([['R', '쿵', 'red'], ['B', '딱', 'blue']]); mgSay('리듬에 맞춰서!');
+};
+const BEAT_X = 12, BEAT_SPEED = 0.03; // 북 위치, 1ms당 칸
+function beatHit(k) {
+  const S = MG.s, el = performance.now() - MG.t0; let best = null;
+  for (const n of S.notes) if (!n.hit && Math.abs(n.t - el) < 170 && (!best || Math.abs(n.t - el) < Math.abs(best.t - el))) best = n;
+  beep(k === 'R' ? 150 : 900, 0.06, k === 'R' ? 'triangle' : 'square', 0.05);
+  if (!best || best.k !== k) { S.combo = 0; S.last = '엇!'; return; }
+  const d = Math.abs(best.t - el); best.hit = d < 70 ? 2 : 1; S.combo++; MG.score += (best.hit === 2 ? 2 : 1) + (S.combo >= 10 ? 1 : 0); S.last = best.hit === 2 ? '좋아!' : '괜찮아';
+  S.fx.push({ x: BEAT_X, y: 26, life: 300, c: k === 'R' ? '#ff6b6b' : '#5a9cff' });
+}
+MG_KEY.beat = k => beatHit(k);
+MG_TAP.beat = p => beatHit(p.x < 32 ? 'R' : 'B');
+MG_DRAW.beat = (x, now, el, dt) => {
+  const S = MG.s; x.fillStyle = '#fff3dc'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#f0d9b5'; x.fillRect(0, 20, 64, 14);
+  x.fillStyle = '#c99a6a'; x.beginPath(); x.arc(BEAT_X, 27, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = '#fff3dc'; x.beginPath(); x.arc(BEAT_X, 27, 4, 0, Math.PI * 2); x.fill();
+  for (const n of S.notes) {
+    if (n.hit) continue; const X = BEAT_X + (n.t - el) * BEAT_SPEED; if (X < -6) { if (!n.miss) { n.miss = 1; S.combo = 0; } continue; } if (X > 70) continue;
+    x.fillStyle = '#2b2230'; x.beginPath(); x.arc(X, 27, 4, 0, Math.PI * 2); x.fill(); x.fillStyle = n.k === 'R' ? '#ff6b6b' : '#5a9cff'; x.beginPath(); x.arc(X, 27, 3, 0, Math.PI * 2); x.fill();
+  }
+  // 박자 소리 (메트로놈)
+  const b = Math.floor(el / S.beat); if (el > 0 && b !== S.lb) { S.lb = b; beep(b % 4 ? 1046 : 1568, 0.02, 'sine', 0.015); }
+  S.fx = S.fx.filter(f => (f.life -= dt * 1000) > 0); for (const f of S.fx) { x.strokeStyle = f.c; x.lineWidth = 1; x.beginPath(); x.arc(f.x, f.y + 1, 7 + (300 - f.life) / 40, 0, Math.PI * 2); x.stroke(); }
+  mgChar(x, { eyes: 'happy', mouth: Math.floor(el / S.beat) % 2 ? 'open' : 'smile', arms: Math.floor(el / S.beat) % 2 ? 'upL' : 'upR' }, 26, 30, 0.85);
+  x.fillStyle = '#3a2e3a'; x.font = 'bold 6px sans-serif'; x.textAlign = 'left'; x.fillText((S.combo >= 3 ? S.combo + ' 콤보 ' : '') + (S.last || ''), 2, 10);
+};
+// ---------- 야바위: 하트가 든 컵 맞히기. 5판, 점점 빨라짐 ----------
+MG_INIT.shell = () => { MG.s = { round: 0, cups: [10, 32, 54], heart: 1, phase: 'show', at: 0, swaps: [], pick: -1 }; mgBtns([]); mgSay('하트가 어디 있게?'); shellNext(); };
+function shellNext() {
+  const S = MG.s; if (S.round >= 5) { MG.done = true; mgSay(MG.score >= 3 ? '눈이 엄청 좋구나!' : '헤헤 내가 이겼다'); return; }
+  S.round++; S.heart = Math.floor(Math.random() * 3); S.pos = [0, 1, 2]; S.phase = 'show'; S.at = performance.now(); S.pick = -1;
+  const n = 4 + S.round * 2, sp = Math.max(170, 420 - S.round * 55); S.swaps = []; let t = 1400;
+  for (let i = 0; i < n; i++) { const a = Math.floor(Math.random() * 3); let b = Math.floor(Math.random() * 3); if (b === a) b = (a + 1) % 3; S.swaps.push({ a, b, t, d: sp }); t += sp + 40; }
+  S.end = t; $('mgHint').textContent = (S.round) + ' / 5판 · 컵을 잘 봐';
+}
+MG_TAP.shell = p => {
+  const S = MG.s; if (S.phase !== 'pick') return;
+  const slot = p.x < 21 ? 0 : p.x < 43 ? 1 : 2, cup = S.pos.indexOf(slot);
+  S.pick = cup; S.phase = 'reveal'; S.at = performance.now();
+  if (cup === S.heart) { MG.score++; mgSay(pick(['정답!!', '맞혔어!', '우와 대박']), 1000); beep(1175, 0.08, 'triangle', 0.05); } else { mgSay(pick(['땡! 여기였지롱', '아쉽다~']), 1000); beep(330, 0.1, 'triangle', 0.04); }
+};
+MG_DRAW.shell = (x, now) => {
+  const S = MG.s, k = now - S.at; x.fillStyle = '#e4efd8'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#c99a6a'; x.fillRect(0, 46, 64, 18); x.fillStyle = '#a87c52'; x.fillRect(0, 46, 64, 1);
+  mgChar(x, { eyes: S.phase === 'pick' ? 'happy' : 'open', mouth: 'smile', arms: S.phase === 'swap' ? (Math.floor(now / 160) % 2 ? 'upL' : 'upR') : 'down' }, 16, -6, 0.8);
+  // 컵 위치 계산
+  const xs = [10, 32, 54], posX = [0, 1, 2].map(c => xs[S.pos[c]]), lift = [0, 0, 0];
+  if (S.phase === 'show') { if (k < 900) lift[S.heart] = Math.min(9, k / 40); else if (k < 1300) lift[S.heart] = Math.max(0, 9 - (k - 900) / 40); else S.phase = 'swap'; }
+  if (S.phase === 'swap') {
+    let any = false;
+    for (const w of S.swaps) {
+      if (k < w.t) continue;
+      if (k >= w.t + w.d) { if (!w.done) { w.done = 1; const ca = S.pos.indexOf(w.a), cb = S.pos.indexOf(w.b); S.pos[ca] = w.b; S.pos[cb] = w.a; beep(500, 0.02, 'square', 0.02); } continue; }
+      any = true; const f = (k - w.t) / w.d, ca = S.pos.indexOf(w.a), cb = S.pos.indexOf(w.b);
+      posX[ca] = xs[w.a] + (xs[w.b] - xs[w.a]) * f; posX[cb] = xs[w.b] + (xs[w.a] - xs[w.b]) * f; lift[ca] = Math.sin(f * Math.PI) * 3;
+    }
+    if (k > S.end) { S.phase = 'pick'; $('mgHint').textContent = '하트가 든 컵을 눌러!'; }
+  }
+  if (S.phase === 'reveal') { lift[S.pick] = Math.min(9, k / 40); lift[S.heart] = Math.min(9, k / 40); if (k > 1300) shellNext(); }
+  for (let c = 0; c < 3; c++) {
+    const X = Math.round(posX[c]), Y = 44 - Math.round(lift[c]);
+    if (c === S.heart && (S.phase === 'show' || S.phase === 'reveal')) x.drawImage(item('heart'), X - 4, 38);
+    x.fillStyle = '#2b2230'; x.fillRect(X - 7, Y - 12, 14, 13); x.fillStyle = '#e2484f'; x.fillRect(X - 6, Y - 11, 12, 11); x.fillStyle = '#b5333d'; x.fillRect(X - 6, Y - 2, 12, 2); x.fillStyle = '#ff9a9a'; x.fillRect(X - 4, Y - 9, 2, 5);
+  }
+};
+// ---------- 낚시: 찌가 쏙 → 탭 → 움직이는 바가 초록 칸에 왔을 때 탭 ----------
+const FISHES = [['작은 물고기', 'salmon', 1, 40], ['고등어', 'salmon', 2, 25], ['연어', 'salmon', 4, 12], ['참치', 'salmon', 7, 5], ['헌 장화', 'sock', 0, 10], ['보물 상자', 'giftBox', 10, 3], ['하트 조개', 'heart', 5, 5]];
+MG_INIT.fish = () => { MG.s = { phase: 'cast', at: performance.now() + 1500, bite: 0, bar: 0, zone: 0, catches: [] }; mgBtns([['go', '탭!']]); mgSay('물고기 낚으러 가자!'); };
+function fishPick() { let r = Math.random() * FISHES.reduce((a, f) => a + f[3], 0); for (const f of FISHES) { r -= f[3]; if (r <= 0) return f; } return FISHES[0]; }
+MG_KEY.fish = () => MG_TAP.fish({});
+MG_TAP.fish = () => {
+  const S = MG.s, now = performance.now();
+  if (S.phase === 'wait') { S.phase = 'cast'; S.at = now + 400; mgSay('아직 아니야! 너무 빨라', 900); beep(330, 0.06, 'triangle', 0.03); return; }
+  if (S.phase === 'bite') { S.phase = 'reel'; S.at = now; S.fish = fishPick(); S.zone = rand(14, 40); S.zw = Math.max(6, 14 - S.fish[2]); beep(880, 0.05, 'square', 0.03); $('mgHint').textContent = '바가 초록 칸에 왔을 때 탭!'; return; }
+  if (S.phase === 'reel') {
+    const p = S.bar; S.phase = 'got'; S.at = now;
+    if (p >= S.zone && p <= S.zone + S.zw) { MG.score += S.fish[2]; S.catches.push(S.fish); S.ok = true; mgSay(S.fish[0] + (S.fish[2] ? ' 낚았다!!' : '..? 장화잖아'), 1300); S.fish[2] ? beep(1175, 0.08, 'triangle', 0.05) : beep(392, 0.1, 'triangle', 0.04); if (S.fish[0] === '참치' || S.fish[0] === '보물 상자') track('fishBig'); }
+    else { S.ok = false; mgSay('놓쳤다..!', 1000); beep(330, 0.1, 'triangle', 0.04); }
+  }
+};
+MG_DRAW.fish = (x, now, el) => {
+  const S = MG.s, k = now - S.at;
+  x.fillStyle = '#bfe3f7'; x.fillRect(0, 0, 64, 26); x.fillStyle = '#5aa9e6'; x.fillRect(0, 26, 64, 38); x.fillStyle = '#8fc8ef'; for (let i = 0; i < 64; i += 8) x.fillRect((i + Math.floor(now / 200)) % 64, 28 + (i % 3) * 8, 4, 1);
+  x.fillStyle = '#c99a6a'; x.fillRect(0, 20, 22, 6); // 선착장
+  mgChar(x, { eyes: S.phase === 'bite' ? 'open' : 'happy', mouth: S.phase === 'got' && S.ok ? 'open' : 'smile', arms: S.phase === 'reel' ? (Math.floor(now / 120) % 2 ? 'upR' : 'up') : 'upR' }, -6, -14, 0.8);
+  const bx2 = 44, by = 30 + (S.phase === 'bite' ? 3 : Math.round(Math.sin(now / 400))); // 찌
+  x.strokeStyle = '#3a2e3a'; x.lineWidth = 1; x.beginPath(); x.moveTo(20, 4); x.lineTo(bx2, by - 2); x.stroke();
+  x.fillStyle = '#e2484f'; x.fillRect(bx2 - 1, by - 3, 3, 2); x.fillStyle = '#ffffff'; x.fillRect(bx2 - 1, by - 1, 3, 2);
+  if (S.phase === 'cast' && k > 0) { S.phase = 'wait'; S.at = now; S.bite = now + rand(1200, 4200); $('mgHint').textContent = '찌가 쏙 들어갈 때까지 기다려..'; }
+  if (S.phase === 'wait' && now > S.bite) { S.phase = 'bite'; S.at = now; mgSay('왔다!!', 600); beep(1046, 0.05, 'square', 0.04); $('mgHint').textContent = '지금 탭!'; }
+  if (S.phase === 'bite') { if (Math.floor(now / 90) % 2) { x.fillStyle = '#ffffff'; x.fillRect(bx2 - 4, by + 1, 2, 1); x.fillRect(bx2 + 3, by + 1, 2, 1); } if (k > 700) { S.phase = 'cast'; S.at = now + 300; mgSay('도망갔다..', 800); } }
+  if (S.phase === 'reel') {
+    S.bar = (Math.sin(k / (260 - Math.min(120, S.fish[2] * 14))) * 0.5 + 0.5) * 54;
+    x.fillStyle = '#2b2230'; x.fillRect(4, 54, 56, 6); x.fillStyle = '#f7f7fb'; x.fillRect(5, 55, 54, 4); x.fillStyle = '#7cc46b'; x.fillRect(5 + S.zone, 55, S.zw, 4);
+    x.fillStyle = '#e2484f'; x.fillRect(5 + Math.round(S.bar), 53, 1, 8);
+  }
+  if (S.phase === 'got') { if (S.ok && ITEMS[S.fish[1]]) x.drawImage(item(S.fish[1]), 38, 34 - Math.min(10, k / 50)); if (k > 1300) { S.phase = 'cast'; S.at = now + 200; } }
+  x.fillStyle = '#3a2e3a'; x.font = 'bold 6px sans-serif'; x.textAlign = 'right'; x.fillText(S.catches.length + '마리', 62, 8);
+};
+// ---------- 기울여서 하트 모으기 (센서 없으면 손가락으로 끌기) ----------
+MG_INIT.tilt = () => {
+  MG.s = { x: 32, y: 32, vx: 0, vy: 0, things: [], next: 0, hurt: 0 }; mgBtns([]);
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch (e) { /* */ }
+  mgSay('폰을 기울여 봐!'); $('mgHint').textContent = '폰을 기울여서 하트를 모아. 기울기가 안 되면 화면을 눌러서 끌어';
+};
+MG_TAP.tilt = () => {};
+MG_DRAW.tilt = (x, now, el, dt) => {
+  const S = MG.s; x.fillStyle = '#fde7ee'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#f7cad6'; for (let i = 0; i < 64; i += 8) for (let j = (i / 8) % 2 * 4; j < 64; j += 8) x.fillRect(i, j, 1, 1);
+  if (el > 0) {
+    const sensor = MG.tiltAt && now - MG.tiltAt < 1000;
+    if (sensor) { S.vx += Math.max(-30, Math.min(30, MG.gx || 0)) * 3 * dt; S.vy += Math.max(-30, Math.min(30, (MG.gy || 0) - 30)) * 3 * dt; }
+    else if (MG.down) { S.vx += (MG.down.x - S.x) * 4 * dt; S.vy += (MG.down.y - S.y) * 4 * dt; }
+    S.vx *= 0.96; S.vy *= 0.96; S.x = Math.max(4, Math.min(60, S.x + S.vx * dt * 10)); S.y = Math.max(4, Math.min(60, S.y + S.vy * dt * 10));
+    if (now > S.next) { S.next = now + Math.max(350, 900 - el / 40); const bad = Math.random() < 0.28; S.things.push({ k: bad ? 'poop' : Math.random() < 0.15 ? 'iconStar' : 'heart', x: rand(6, 56), y: rand(6, 56), life: 3200, bad }); }
+    for (const t of S.things) {
+      t.life -= dt * 1000;
+      if (Math.abs(t.x - S.x) < 6 && Math.abs(t.y - S.y) < 6 && t.life > 0) {
+        t.life = 0;
+        if (t.bad) { MG.score = Math.max(0, MG.score - 2); S.hurt = now + 500; beep(220, 0.1, 'square', 0.03); mgSay('으악 응아!', 700); }
+        else { MG.score += t.k === 'iconStar' ? 3 : 1; beep(t.k === 'iconStar' ? 1568 : 1175, 0.05, 'triangle', 0.04); }
+      }
+    }
+    S.things = S.things.filter(t => t.life > 0);
+  }
+  for (const t of S.things) { if (t.life < 600 && Math.floor(now / 100) % 2) continue; x.drawImage(item(t.k), Math.round(t.x - 4), Math.round(t.y - 4)); }
+  const mh = item(now < S.hurt ? 'miniHeadHit' : 'miniHead'); x.drawImage(mh, Math.round(S.x - mh.width / 2), Math.round(S.y - mh.height / 2));
+};
+// ---------- 업적 ----------
+{
+  const A = (id, name, desc, key, n, coin) => ({ id, name, desc, test: () => st(key) >= n, prog: () => Math.min(n, st(key)) + ' / ' + n, coin });
+  for (const a of [A('cham10', '참참참 고수', '참참참 10판', 'mg_cham', 10, 40), A('beat10', '리듬 천재', '리듬 쿵딱 10판', 'mg_beat', 10, 40), A('shell10', '매의 눈', '야바위 10판', 'mg_shell', 10, 40),
+    A('fish10', '강태공', '낚시 10판', 'mg_fish', 10, 40), A('fishBig', '월척!', '참치나 보물 상자 낚기', 'fishBig', 1, 50), A('tilt10', '균형 감각', '기울여서 하트 모으기 10판', 'mg_tilt', 10, 40)])
+    if (!ACHS.some(x => x.id === a.id)) ACHS.push(a);
+}
+
+// ===================== 0.6.7: 좋아하는 걸 찾으면 에피소드 · 나들이 필드 =====================
+// 1) 에피소드: 제일 좋아하는 스타일의 옷을 처음 입거나, 최애 음식을 처음 먹으면 그 물건이랑 관련된 짧은 장면이 나온다 (끝나면 앨범에)
+// 2) 나들이: 공원·바닷가·숲·눈 마을. 걸어 다니며 반짝이는 걸 줍고, 친구를 만난다
+const EPW = 64, EPH = 56;
+function epSky(x, a, b) { const g = x.createLinearGradient(0, 0, 0, EPH); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, EPW, EPH); }
+function epR(x, c, X, Y, w, h) { x.fillStyle = c; x.fillRect(Math.round(X), Math.round(Y), w, h); }
+function epItem(x, k, X, Y, max = 14) { const g = ITEMS[k]; if (!g) return; const w = g[0].length, h = g.length, s = Math.min(1, max / w, max / h); x.drawImage(item(k), Math.round(X), Math.round(Y - h * s), Math.round(w * s), Math.round(h * s)); }
+function epTree(x, X, Y, c = '#5f9a4f', d = '#3f7a3f') { epR(x, '#8a5a3c', X + 3, Y - 6, 2, 6); x.fillStyle = d; x.beginPath(); x.arc(X + 4, Y - 10, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = c; x.beginPath(); x.arc(X + 3, Y - 11, 4, 0, Math.PI * 2); x.fill(); }
+function epChar(x, o, X, Y, sc = 1) { const spr = kyuppiFull(Object.assign({}, wear(), { arms: 'down' }, o)); x.drawImage(spr, Math.round(X), Math.round(Y), Math.round(32 * sc), Math.round(40 * sc)); }
+// 장면: title, lines(말), draw(x, t 0~1, now, o) — o: 입힐 옷
+const EPISODES = {
+  ski: { title: '스키장 간 날', lines: ['슝~~ 신난다!!', '{you}도 같이 타자!', '넘어질 뻔했다 히히'], draw(x, k, now, o) {
+    epSky(x, '#bfe3f7', '#f4f9ff'); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(0, 22); x.lineTo(64, 50); x.lineTo(64, 56); x.lineTo(0, 56); x.fill();
+    epTree(x, 6, 26, '#3f7d4f', '#2f5d3f'); epTree(x, 50, 46, '#3f7d4f', '#2f5d3f');
+    const X = -10 + k * 60, Y = 2 + k * 18; epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: 'up' }, o), X, Y, 0.7);
+    epR(x, '#e2484f', X + 2, Y + 27, 20, 2); if (Math.random() < 0.15) spawnEP('sparkle', X + 2, Y + 26);
+  } },
+  beach: { title: '바다에 놀러 간 날', lines: ['물 시원해~!', '파도다!! 꺄', '{you} 물 뿌린다~'], draw(x, k, now, o) {
+    epSky(x, '#9fd8ff', '#e6f6ff'); epR(x, '#ffe08a', 52, 4, 8, 8); epR(x, '#3c9be0', 0, 30, 64, 26); epR(x, '#f6dfae', 0, 48, 64, 8);
+    for (let i = 0; i < 64; i += 6) epR(x, '#ffffff', (i + Math.floor(now / 120)) % 64, 30 + (i % 4), 3, 1);
+    const bob = Math.sin(now / 300) * 2; epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: Math.floor(now / 300) % 2 ? 'upL' : 'upR' }, o), 16, 8 + bob, 0.9);
+    epR(x, '#3c9be0', 12, 36 + bob, 40, 12); for (let i = 0; i < 40; i += 4) epR(x, '#7cc4f2', 12 + i, 36 + bob + (i % 8 ? 0 : 1), 2, 1);
+  } },
+  rain: { title: '비 오는 날 첨벙첨벙', lines: ['웅덩이 첨벙!!', '비 오는 날도 좋아', '우비 입으니까 하나도 안 젖어'], draw(x, k, now, o) {
+    epSky(x, '#9aa7b8', '#c9d3df'); epR(x, '#7b8697', 0, 44, 64, 12); epR(x, '#5f7fa3', 6, 48, 22, 3); epR(x, '#5f7fa3', 38, 50, 20, 3);
+    for (let i = 0; i < 20; i++) { const X = (i * 13 + now / 8) % 64, Y = (i * 29 + now / 4) % 56; epR(x, '#dbe6f2', X, Y, 1, 3); }
+    const hop = Math.abs(Math.sin(now / 260)) * 6; epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: 'up' }, o), 10 + k * 20, 10 - hop, 0.85);
+    if (hop < 0.6 && Math.random() < 0.2) spawnEP('bubble', 18 + k * 20 + rand(0, 10), 46);
+  } },
+  festival: { title: '불꽃놀이 축제', lines: ['우와 불꽃놀이다!!', '{you}랑 보니까 더 예뻐', '소원 빌자..'], draw(x, k, now, o) {
+    epSky(x, '#232a4d', '#4b3f6e'); epR(x, '#2b2230', 0, 46, 64, 10); for (let i = 0; i < 6; i++) epR(x, ['#ff8f8f', '#ffd86b'][i % 2], 4 + i * 11, 40, 4, 5);
+    for (let f = 0; f < 3; f++) { const t = (now / 1400 + f / 3) % 1, cx = 12 + f * 20, cy = 14 - f % 2 * 4; if (t > 0.3) { const r = (t - 0.3) * 18; for (let a = 0; a < 10; a++) epR(x, ['#ffd86b', '#ff9fc6', '#8fd3ff'][f], cx + Math.cos(a * 0.63) * r, cy + Math.sin(a * 0.63) * r, 1, 1); } else epR(x, '#ffffff', cx, 46 - t * 100, 1, 2); }
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: 'upR', blush: true }, o), 16, 16, 0.9);
+  } },
+  palace: { title: '고궁 나들이', lines: ['한복 입고 고궁 오니까 좋다', '사진 찍어 줘!', '옛날 사람 된 기분'], draw(x, k, now, o) {
+    epSky(x, '#bfe3f7', '#eaf6ff'); epR(x, '#7a4e3a', 8, 14, 48, 3); epR(x, '#3f7d6f', 4, 10, 56, 4); epR(x, '#2b2230', 2, 9, 60, 1); epR(x, '#b5333d', 12, 17, 3, 24); epR(x, '#b5333d', 49, 17, 3, 24); epR(x, '#d9c3ad', 0, 41, 64, 15);
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'smile', arms: Math.floor(now / 1200) % 2 ? 'upR' : 'down', blush: true }, o), 16, 12, 0.9);
+  } },
+  xmas: { title: '크리스마스 선물 배달', lines: ['메리 크리스마스~!', '선물 배달 왔어요!', '{you} 선물도 있어 히히'], draw(x, k, now, o) {
+    epSky(x, '#2e3558', '#4f5a8c'); epR(x, '#f4f9ff', 0, 44, 64, 12); epItem(x, 'xmasTree', 44, 46, 18);
+    for (let i = 0; i < 18; i++) epR(x, '#ffffff', (i * 17 + now / 30) % 64, (i * 11 + now / 20) % 44, 1, 1);
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: 'upL' }, o), 4 + k * 10, 10, 0.9); epItem(x, 'giftBox', 30 + k * 6, 46, 10);
+  } },
+  stage: { title: '무대에 선 날', lines: ['여러분 사랑해요~!', '떨리지만 신나!', '{you} 앞줄에서 보고 있지?'], draw(x, k, now, o) {
+    epSky(x, '#1d1830', '#3a2b52'); epR(x, '#6b4f8c', 0, 42, 64, 14);
+    for (let i = 0; i < 3; i++) { const a = Math.sin(now / 600 + i * 2) * 0.5; x.fillStyle = ['rgba(255,216,107,.25)', 'rgba(255,159,198,.25)', 'rgba(143,211,255,.25)'][i]; x.beginPath(); x.moveTo(10 + i * 22, 0); x.lineTo(32 + a * 30 - 8, 44); x.lineTo(32 + a * 30 + 8, 44); x.fill(); }
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: Math.floor(now / 250) % 2 ? 'upL' : 'upR', blush: true }, o), 16, 8 + (Math.floor(now / 250) % 2), 0.9);
+    for (let i = 0; i < 6; i++) epR(x, ['#ff9fc6', '#8fd3ff', '#ffd86b'][i % 3], 4 + i * 11, 50 - (Math.floor(now / 200 + i) % 2) * 2, 2, 4);
+  } },
+  sports: { title: '운동하는 날', lines: ['한 바퀴 더!', '땀 흘리니까 개운해', '{you} 응원해 줘!'], draw(x, k, now, o) {
+    epSky(x, '#bfe3f7', '#eaf6ff'); epR(x, '#6fae5a', 0, 36, 64, 20); for (let i = 0; i < 64; i += 8) epR(x, '#ffffff', i, 44, 4, 1);
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: Math.floor(now / 160) % 2 ? 'upL' : 'upR' }, o), -16 + k * 64, 6 - Math.abs(Math.sin(now / 160)) * 2, 0.9);
+    epItem(x, 'soccerBall', 44 - k * 10, 50, 8);
+  } },
+  mountain: { title: '등산 간 날', lines: ['정상이다!! 야호~', '공기 맑다', '{you}랑 또 오고 싶어'], draw(x, k, now, o) {
+    epSky(x, '#bfe3f7', '#f4f9ff'); x.fillStyle = '#7fa66a'; x.beginPath(); x.moveTo(-10, 56); x.lineTo(30, 16); x.lineTo(74, 56); x.fill(); x.fillStyle = '#5f8a4f'; x.beginPath(); x.moveTo(30, 16); x.lineTo(74, 56); x.lineTo(46, 56); x.fill();
+    epTree(x, 6, 52); epTree(x, 52, 54);
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: k > 0.6 ? 'up' : 'down' }, o), 2 + k * 14, 20 - k * 16, 0.8);
+  } },
+  party: { title: '멋지게 차려입은 날', lines: ['오늘 나 좀 멋있지?', '파티다!!', '{you}랑 춤추고 싶어'], draw(x, k, now, o) {
+    epSky(x, '#3a2b52', '#6b4f8c'); for (let i = 0; i < 12; i++) epR(x, ['#ffd86b', '#ff9fc6', '#8fd3ff', '#ffffff'][i % 4], (i * 23) % 64, (i * 7 + now / 60) % 40, 2, 2);
+    epR(x, '#c99a6a', 0, 46, 64, 10); epChar(x, Object.assign({ eyes: 'happy', mouth: 'smile', arms: Math.floor(now / 400) % 2 ? 'upL' : 'upR', blush: true }, o), 16 + Math.sin(now / 400) * 3, 10, 0.9);
+  } },
+  sleepover: { title: '베개 싸움 파자마 파티', lines: ['베개 싸움이다!!', '에잇 에잇!', '오늘 밤새 놀자'], draw(x, k, now, o) {
+    epSky(x, '#3a3f6e', '#5a5f8e'); epR(x, '#f7cad6', 0, 40, 64, 16); epR(x, '#ffffff', 2, 36, 60, 6);
+    const p = Math.floor(now / 300) % 2; epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: p ? 'up' : 'upR' }, o), 16, 4 + p * 2, 0.9);
+    epR(x, '#ffffff', p ? 4 : 50, 18 - p * 4, 10, 7); epR(x, '#e2d4b6', p ? 4 : 50, 24 - p * 4, 10, 1); if (Math.random() < 0.04) spawnEP('feather', rand(4, 58), rand(6, 20));
+  } },
+  halloween: { title: '할로윈 밤', lines: ['트릭 오어 트릿!', '사탕 주세요~', '무서웠지? 히히'], draw(x, k, now, o) {
+    epSky(x, '#2b1f3a', '#5a3a5f'); epR(x, '#ffe9a8', 48, 6, 10, 10); epR(x, '#2b1f3a', 51, 6, 7, 8); epR(x, '#3a2b52', 0, 44, 64, 12);
+    for (let i = 0; i < 3; i++) { const X = 4 + i * 22; epR(x, '#f08a3c', X, 46, 8, 6); epR(x, '#2b2230', X + 2, 48, 1, 1); epR(x, '#2b2230', X + 5, 48, 1, 1); epR(x, '#ffd86b', X + 2, 50, 4, 1); }
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: 'up' }, o), 16, 6 + Math.floor(now / 300) % 2, 0.9);
+  } },
+  cook: { title: '요리하는 날', lines: ['오늘의 요리 완성!', '간 딱 맞다', '{you} 먹어 봐!'], draw(x, k, now, o) {
+    epSky(x, '#fff3dc', '#ffe6cc'); epR(x, '#c9d2d2', 0, 38, 64, 18); epR(x, '#55525f', 36, 32, 16, 6); epItem(x, 'pasta', 38, 32, 12);
+    epChar(x, Object.assign({ eyes: 'happy', mouth: 'open', arms: Math.floor(now / 220) % 2 ? 'upR' : 'cover' }, o), 4, 4, 0.9); if (Math.random() < 0.06) spawnEP('steam', 40 + rand(0, 8), 24);
+  } },
+  picnic: { title: '꽃밭 소풍', lines: ['꽃 냄새 좋다~', '{you}랑 소풍 오고 싶었어', '나비다!'], draw(x, k, now, o) {
+    epSky(x, '#bfe3f7', '#f4f9ff'); epR(x, '#8fcf6a', 0, 34, 64, 22); for (let i = 0; i < 18; i++) epR(x, ['#ff9fc6', '#ffd86b', '#ffffff'][i % 3], (i * 17) % 64, 36 + (i * 7) % 18, 2, 2);
+    epR(x, '#ff8f8f', 8, 44, 30, 8); for (let i = 0; i < 30; i += 6) epR(x, '#ffffff', 8 + i, 44, 3, 8);
+    epChar(x, Object.assign({ sit: true, eyes: 'happy', mouth: 'smile', arms: 'down', blush: true }, o), 10, 4, 0.9);
+  } },
+  city: { title: '카페 데이트 룩', lines: ['오늘은 시크하게', '커피 한 잔 할래?', '거리 걷는 거 좋아'], draw(x, k, now, o) {
+    epSky(x, '#d9e6f2', '#f4f6f8'); for (let i = 0; i < 4; i++) epR(x, ['#a7b4c4', '#8f9db0', '#b9c4d2', '#9aa7b8'][i], i * 17, 10 + (i % 2) * 6, 15, 34); for (let i = 0; i < 12; i++) epR(x, '#fff7c2', 3 + (i % 4) * 17, 14 + Math.floor(i / 4) * 8, 3, 3);
+    epR(x, '#c9c6d6', 0, 44, 64, 12); epChar(x, Object.assign({ eyes: 'happy', mouth: 'smile', arms: 'down' }, o), -16 + k * 50, 8, 0.9); epItem(x, 'coffee', 46, 46, 8);
+  } },
+  mukbang: { title: '최애 음식 먹방', lines: ['이거 진짜 최고야!!', '{you}가 사 준 거라 더 맛있어', '한 입만 더..!'], draw(x, k, now, o) {
+    epSky(x, '#fff1e6', '#ffe0cc'); for (let i = 0; i < 8; i++) { const a = now / 1600 + i * 0.785; x.fillStyle = 'rgba(255,216,107,.25)'; x.beginPath(); x.moveTo(32, 30); x.lineTo(32 + Math.cos(a) * 60, 30 + Math.sin(a) * 60); x.lineTo(32 + Math.cos(a + 0.3) * 60, 30 + Math.sin(a + 0.3) * 60); x.fill(); }
+    epR(x, '#c99a6a', 0, 44, 64, 12); epChar(x, Object.assign({ sit: true, eyes: 'happy', mouth: Math.floor(now / 240) % 2 ? 'chew' : 'open', arms: 'cover', blush: 'big' }, o), 16, 2, 0.9);
+    if (o.food) epItem(x, o.food, 26, 48, 12); if (Math.random() < 0.03) spawnEP('heart', pick([rand(2, 14), rand(48, 58)]), rand(14, 30));
+  } },
+};
+const EP_OF_ITEM = { skiwear: 'ski', goggles: 'ski', swimsuit: 'beach', swimCap: 'beach', hawaiian: 'beach', raincoat: 'rain', kimono: 'festival', hanbok: 'palace', modernBoy: 'palace', santa: 'xmas', xmasSweater: 'xmas', idolStage: 'stage', lightStick: 'stage',
+  soccer: 'sports', basketball: 'sports', baseball: 'sports', track: 'sports', tennisWear: 'sports', golfWear: 'sports', bikeWear: 'sports', yogaWear: 'sports', hikingJacket: 'mountain', tuxedo: 'party', suit: 'party', gown: 'party', office: 'city',
+  pajama: 'sleepover', bear: 'sleepover', frogOnesie: 'sleepover', catOnesie: 'sleepover', dogOnesie: 'sleepover', vampire: 'halloween', devil: 'halloween', apron: 'cook', chefHat: 'cook', barista: 'cook' };
+const EP_OF_STYLE = { cute: 'picnic', chic: 'city', sporty: 'sports', formal: 'party', sleep: 'sleepover', costume: 'stage' };
+let epParts = [];
+function spawnEP(k, X, Y) { if (ITEMS[k]) epParts.push({ k, x: X, y: Y, vy: -rand(4, 9), vx: rand(-4, 4), life: 900 }); }
+const EPV = { on: false, id: null, t0: 0, last: 0, o: {}, dur: 7000, li: -1 };
+(function epDom() {
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="epBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="epTitle">' +
+    '<h2 id="epTitle">에피소드</h2><p class="shop-hint" id="epSub" style="margin:0 0 8px"></p>' +
+    '<div style="position:relative;width:min(100%,320px);margin:0 auto"><canvas id="epCv" width="64" height="56" style="display:block;width:100%;image-rendering:pixelated;border-radius:14px" aria-label="에피소드 장면"></canvas>' +
+    '<div class="bubble" id="epBubble" style="bottom:auto;top:5%;font-size:14px"></div></div>' +
+    '<div class="photo-btns"><button type="button" class="close" id="epClose">닫기</button></div></div></div>');
+  $('epClose').onclick = () => { EPV.on = false; closeSheets(); };
+})();
+function playEpisode(id, o, sub) {
+  const E = EPISODES[id]; if (!E) return;
+  closeSheets(); Object.assign(EPV, { on: true, id, t0: performance.now(), last: performance.now(), o: o || {}, li: -1, saved: false }); epParts = [];
+  $('epTitle').textContent = '✨ ' + E.title; $('epSub').textContent = sub || '';
+  openSheet('epBack'); requestAnimationFrame(epLoop); track('episode');
+  const s = state; s.episodes = (s.episodes || []).concat(id).filter((v, i, a) => a.indexOf(v) === i);
+}
+function epLoop(now) {
+  if (!EPV.on || !$('epBack').classList.contains('show')) { EPV.on = false; return; }
+  const E = EPISODES[EPV.id], k = Math.min(1, (now - EPV.t0) / EPV.dur), dt = Math.min(0.05, (now - EPV.last) / 1000); EPV.last = now;
+  const x = $('epCv').getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, EPW, EPH);
+  E.draw(x, k, now, EPV.o);
+  epParts = epParts.filter(p => (p.life -= dt * 1000) > 0); for (const p of epParts) { p.x += p.vx * dt; p.y += p.vy * dt; x.drawImage(item(p.k), Math.round(p.x), Math.round(p.y)); }
+  const li = Math.min(E.lines.length - 1, Math.floor(k * E.lines.length));
+  if (li !== EPV.li) { EPV.li = li; const b = $('epBubble'); b.textContent = String(E.lines[li]).replace(/\{you\}/g, youName()); b.classList.add('show'); beep(880 + li * 120, 0.05, 'triangle', 0.03); }
+  if (k >= 1 && !EPV.saved) {
+    EPV.saved = true;
+    try { const u = $('epCv').toDataURL(); if (typeof addToAlbum === 'function' && addToAlbum({ u, t: Date.now(), c: '에피소드: ' + E.title }, 'game')) toast('에피소드 장면을 앨범에 넣었어'); } catch (e) { /* */ }
+    afterAction();
+  }
+  requestAnimationFrame(epLoop);
+}
+// 최애 스타일 옷을 처음 입으면 → 에피소드
+{
+  const react0 = outfitReact;
+  outfitReact = function (id) {
+    const r = react0.apply(this, arguments), s = state, T = taste(), st = STYLE_OF[id];
+    if (s.asleep || !st || st !== T.love) return r;
+    s.epWorn = s.epWorn || [];
+    if (s.epWorn.includes(id)) return r;
+    s.epWorn.push(id); save();
+    const ep = EP_OF_ITEM[id] || EP_OF_STYLE[st];
+    setTimeout(() => { if (!state.asleep && !game.active && !document.querySelector('.sheet-back.show')) playEpisode(ep, { outfit: id }, '제일 좋아하는 스타일의 옷을 처음 입었어!'); }, 2600);
+    return r;
+  };
+  // 최애 음식을 처음 먹으면 → 먹방 에피소드
+  const feed1 = feed;
+  feed = function (food) {
+    const s = state, first = food && !s.ate.includes(food.key);
+    const r = feed1.apply(this, arguments);
+    if (r !== false && first && food.fav && !s.asleep) setTimeout(() => { if (!state.asleep && !game.active && !document.querySelector('.sheet-back.show')) playEpisode('mukbang', { food: food.key }, '최애 음식 ' + food.name + josa(food.name, '을', '를') + ' 처음 먹었어!'); }, 3000);
+    return r;
+  };
+}
+
+// ===================== 나들이 필드 =====================
+const FIELDS = [
+  { id: 'park', name: '공원', lv: 1, desc: '벤치랑 연못이 있는 동네 공원', sky: ['#bfe3f7', '#eaf6ff'], ground: '#8fcf6a', g2: '#6fae5a', props: [['tree', 20], ['bench', 70], ['pond', 120], ['tree', 170], ['flower', 210]], friends: [['capybara', '카피바라', ['안녕~ 나는 카피바라야', '오늘 날씨 좋지?', '같이 연못 구경할래?']], ['catVisitor', '길냥이', ['냐옹', '..냥? (간식 없냐는 눈빛)']]], finds: ['iconCoin', 'iconCoin', 'heart', 'strawberry', 'sprout', 'feather'] },
+  { id: 'beach', name: '바닷가', lv: 3, desc: '조개 줍고 파도 구경', sky: ['#9fd8ff', '#e6f6ff'], ground: '#f6dfae', g2: '#e8c98a', sea: true, props: [['umbrella', 40], ['shell', 100], ['umbrella', 160], ['rock', 210]], friends: [['frogPlush', '개구리 친구', ['개굴! 바다는 짜다 개굴', '모래성 같이 쌓을래?']], ['capybara', '카피바라', ['물놀이 최고~', '튜브 빌려줄까?']]], finds: ['iconCoin', 'iconCoin', 'heart', 'bubble', 'watermelon', 'iconStar'] },
+  { id: 'forest', name: '숲속', lv: 5, desc: '버섯이랑 다람쥐가 있는 숲', sky: ['#cfe8d6', '#eef7ee'], ground: '#6f9a4f', g2: '#557d3f', props: [['tree', 10], ['tree', 40], ['mushroom', 75], ['tree', 110], ['tree', 150], ['mushroom', 190], ['tree', 225]], friends: [['teddy', '곰돌이', ['꿀 찾는 중이야', '숲은 조용해서 좋아']], ['catVisitor', '숲냥이', ['냐..? 길 잃었냥?']]], finds: ['iconCoin', 'iconCoin', 'heart', 'chestnut', 'sprout', 'iconStar'] },
+  { id: 'snow', name: '눈 마을', lv: 7, desc: '눈사람이랑 썰매가 있는 겨울 마을', sky: ['#c9d6ea', '#f4f9ff'], ground: '#f4f9ff', g2: '#dfe8f4', snow: true, props: [['snowman', 30], ['tree', 80], ['house', 130], ['snowman', 190], ['tree', 220]], friends: [['snowman', '눈사람', ['나 녹으면 안 돼..!', '당근 코 예쁘지?']], ['teddy', '곰돌이', ['겨울잠 자야 하는데..', '추워 추워']]], finds: ['iconCoin', 'iconCoin', 'heart', 'sweetPotato', 'hotteok', 'iconStar'] },
+];
+const FW = 256, FVW = 64, FVH = 56, FFLOOR = 46;
+const FD = { on: false, f: null, x: 40, tx: 40, cam: 0, finds: [], friend: null, t0: 0, last: 0, got: [], talkAt: 0, dir: 1 };
+(function fieldDom() {
+  document.body.insertAdjacentHTML('beforeend', '<div class="sheet-back" id="fieldBack"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fieldTitle">' +
+    '<div class="shop-top"><h2 id="fieldTitle">나들이</h2><span class="coin-have" id="fieldHud"></span></div>' +
+    '<div id="fieldPick" class="foods"></div>' +
+    '<div id="fieldPlay" hidden><div style="position:relative;width:min(100%,320px);margin:0 auto"><canvas id="fieldCv" width="64" height="56" style="display:block;width:100%;image-rendering:pixelated;touch-action:none;border-radius:14px" aria-label="나들이. 누른 곳으로 걸어가고, 반짝이는 걸 누르면 주워"></canvas>' +
+    '<div class="bubble" id="fieldBubble" style="bottom:auto;top:5%;font-size:14px"></div></div>' +
+    '<p class="shop-hint" id="fieldHint" style="text-align:center;margin:8px 0 4px">가고 싶은 곳을 눌러. 반짝이는 건 가까이 가면 주워</p>' +
+    '<div class="photo-btns"><button type="button" class="close" data-fm="-1">◀ 왼쪽</button><button type="button" class="close" data-fm="1">오른쪽 ▶</button></div></div>' +
+    '<div class="photo-btns"><button type="button" class="close" id="fieldClose">집에 가기</button></div></div></div>');
+  $('fieldClose').onclick = fieldEnd;
+  $('fieldPick').onclick = e => { const b = e.target.closest('[data-f]'); if (b && !b.disabled) fieldGo(b.dataset.f); };
+  document.querySelectorAll('#fieldBack [data-fm]').forEach(b => { b.onclick = () => { FD.tx = Math.max(0, Math.min(FW - 32, FD.x + +b.dataset.fm * 40)); }; });
+  const cv = $('fieldCv');
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * FVW + FD.cam, py = (e.clientY - r.top) / r.height * FVH; e.preventDefault(); fieldTap(px, py); });
+  // 활동하기에 '나들이' 카드
+  const openAct1 = openAct;
+  openAct = function () {
+    const r = openAct1.apply(this, arguments);
+    if (!workAway() && !document.querySelector('#actList [data-act="outing"]')) $('actList').insertAdjacentHTML('beforeend', '<button type="button" class="gcard" data-act="outing"><img class="px" src="' + (icons.iconWalk || icons.iconDate || '') + '" alt=""><div><b>나들이 가기</b><small>공원·바닷가·숲·눈 마을. 걸어 다니며 반짝이는 걸 줍고 친구를 만나</small></div></button>');
+    return r;
+  };
+  $('actList').addEventListener('click', e => { const b = e.target.closest('[data-act="outing"]'); if (!b) return; e.stopPropagation(); openOuting(); }, true);
+})();
+function openOuting() {
+  closeSheets(); if (asleepBlock()) return;
+  const s = state, done = (s.outDay || {}).d === moreDay() ? s.outDay.n : 0;
+  $('fieldTitle').textContent = '나들이'; $('fieldHud').textContent = '오늘 ' + done + ' / 3번';
+  $('fieldPick').hidden = false; $('fieldPlay').hidden = true;
+  $('fieldPick').innerHTML = FIELDS.map(f => { const lock = s.level < f.lv; return '<button type="button" class="food" data-f="' + f.id + '"' + (lock ? ' disabled' : '') + '><img class="px" src="' + iconOf(f.friends[0][0]) + '" alt="">' + f.name + '<small>' + (lock ? 'Lv.' + f.lv + '부터' : f.desc) + '</small></button>'; }).join('');
+  openSheet('fieldBack');
+}
+function fieldGo(id) {
+  const s = state, f = FIELDS.find(x => x.id === id); if (!f) return;
+  if (s.energy < 15) { toast('기운이 없어서 못 가.. 좀 재워 줘'); sfx.sad(); return; }
+  if ((s.outDay || {}).d !== moreDay()) s.outDay = { d: moreDay(), n: 0 };
+  const reward = s.outDay.n < 3; s.outDay.n++;
+  Object.assign(FD, { on: true, f, x: 20, tx: 20, cam: 0, got: [], t0: performance.now(), last: performance.now(), talkAt: 0, reward, dir: 1 });
+  FD.finds = Array.from({ length: 7 }, (_, i) => ({ k: pick(f.finds), x: Math.round(30 + i * 30 + rand(-8, 8)), y: FFLOOR - Math.round(rand(0, 2)), got: false }));
+  FD.friend = Object.assign({ x: Math.round(rand(100, 200)), said: 0 }, (([k, name, lines]) => ({ k, name, lines }))(pick(f.friends)));
+  $('fieldTitle').textContent = f.name; $('fieldPick').hidden = true; $('fieldPlay').hidden = false;
+  s.energy = clamp(s.energy - 6); track('outing'); track('out_' + id); afterAction();
+  fieldSay(pick(['나들이 가자!!', f.name + ' 왔다~', '어디부터 가 볼까?']));
+  requestAnimationFrame(fieldLoop);
+}
+function fieldSay(t, ms = 2000) { const b = $('fieldBubble'); b.textContent = t; b.classList.add('show'); clearTimeout(FD.sayT); FD.sayT = setTimeout(() => b.classList.remove('show'), ms); }
+function fieldTap(px, py) {
+  for (const o of FD.finds) if (!o.got && Math.abs(px - (o.x + 4)) < 7 && Math.abs(py - (o.y - 4)) < 8) { FD.tx = o.x - 12; return; }
+  const fr = FD.friend; if (fr && Math.abs(px - (fr.x + 8)) < 10) { FD.tx = fr.x - 26; return; }
+  FD.tx = Math.max(0, Math.min(FW - 32, px - 16));
+}
+function fieldEnd() {
+  if (!FD.on) return closeSheets();
+  FD.on = false; closeSheets();
+  const s = state, n = FD.got.length;
+  s.fun = clamp(s.fun + 12 + n * 2); addLove(n >= 3 ? 2 : 1); care();
+  startAnim('cheer', 1600); say(n ? pick(['재밌었다!! 또 가자', '많이 주웠어 히히', FD.f.name + ' 최고!']) : '다음엔 더 많이 주워야지', 2600);
+  if (n) toast(FD.f.name + '에서 ' + n + '개 주웠어!');
+  afterAction();
+}
+function fieldGet(o) {
+  o.got = true; FD.got.push(o.k); const s = state;
+  if (!FD.reward) { fieldSay(pick(['반짝!', '주웠다!']), 900); beep(1175, 0.05, 'triangle', 0.04); return; }
+  if (o.k === 'iconCoin') { const c = Math.round(rand(3, 8)); addCoins(c); fieldSay('코인 ' + c + '개!', 1000); }
+  else if (o.k === 'heart') { addLove(1); fieldSay('하트 주웠다!', 1000); }
+  else if (o.k === 'iconStar' || o.k === 'feather' || o.k === 'bubble' || o.k === 'sprout') { s.stickers = s.stickers || {}; const k = o.k === 'iconStar' ? 'iconStar' : o.k; s.stickers[k] = (s.stickers[k] || 0) + 1; fieldSay('스티커 주웠다!', 1000); }
+  else if (FOODS.some(f => f.key === o.k)) { s.fridge = s.fridge || {}; s.fridge[o.k] = (s.fridge[o.k] || 0) + 1; const f = FOODS.find(x => x.key === o.k); fieldSay(f.name + ' 주웠다! 냉장고에 넣을게', 1300); }
+  else { addCoins(2); fieldSay('반짝!', 900); }
+  beep(1175, 0.05, 'triangle', 0.04); beep(1568, 0.06, 'triangle', 0.04, 0.06); track('fieldFind');
+}
+function fieldProp(x, k, X) {
+  const Y = FFLOOR;
+  if (k === 'tree') epTree(x, X, Y + 2, FD.f.snow ? '#9fbfa9' : '#5f9a4f', FD.f.snow ? '#7f9f89' : '#3f7a3f');
+  else if (k === 'bench') { epR(x, '#a87c52', X, Y - 6, 16, 2); epR(x, '#8a5a3c', X + 1, Y - 4, 2, 4); epR(x, '#8a5a3c', X + 13, Y - 4, 2, 4); epR(x, '#a87c52', X, Y - 10, 16, 2); }
+  else if (k === 'pond') { epR(x, '#5aa9e6', X, Y + 2, 26, 5); epR(x, '#8fc8ef', X + 4, Y + 3, 6, 1); }
+  else if (k === 'flower') for (let i = 0; i < 5; i++) { epR(x, '#5f9a4f', X + i * 4, Y - 3, 1, 3); epR(x, ['#ff9fc6', '#ffd86b', '#ffffff'][i % 3], X + i * 4 - 1, Y - 5, 3, 2); }
+  else if (k === 'umbrella') { epR(x, '#8a5a3c', X + 7, Y - 12, 1, 12); x.fillStyle = '#ff8f8f'; x.beginPath(); x.arc(X + 7, Y - 12, 8, Math.PI, 0); x.fill(); epR(x, '#ffffff', X + 3, Y - 16, 2, 4); epR(x, '#ffffff', X + 10, Y - 16, 2, 4); }
+  else if (k === 'shell') { epR(x, '#ffd0de', X, Y - 2, 5, 3); epR(x, '#ff9fc6', X + 1, Y - 2, 1, 3); epR(x, '#ff9fc6', X + 3, Y - 2, 1, 3); }
+  else if (k === 'rock') { epR(x, '#9aa1b0', X, Y - 5, 12, 6); epR(x, '#b9bfcc', X + 2, Y - 5, 4, 2); }
+  else if (k === 'mushroom') { epR(x, '#f6f8ec', X + 2, Y - 4, 3, 4); epR(x, '#e2484f', X, Y - 7, 7, 3); epR(x, '#ffffff', X + 1, Y - 6, 1, 1); epR(x, '#ffffff', X + 4, Y - 7, 1, 1); }
+  else if (k === 'house') { epR(x, '#c99a6a', X, Y - 14, 22, 14); x.fillStyle = '#7a4e3a'; x.beginPath(); x.moveTo(X - 3, Y - 14); x.lineTo(X + 11, Y - 24); x.lineTo(X + 25, Y - 14); x.fill(); epR(x, '#ffffff', X - 3, Y - 16, 28, 2); epR(x, '#fff7c2', X + 4, Y - 10, 5, 5); epR(x, '#5c3c29', X + 13, Y - 9, 5, 9); }
+  else if (ITEMS[k]) epItem(x, k, X, Y, 16);
+}
+function fieldLoop(now) {
+  if (!FD.on || !$('fieldBack').classList.contains('show')) { if (FD.on) fieldEnd(); return; }
+  const f = FD.f, dt = Math.min(0.05, (now - FD.last) / 1000); FD.last = now;
+  const d = FD.tx - FD.x; if (Math.abs(d) > 0.5) { FD.dir = Math.sign(d); FD.x += Math.sign(d) * Math.min(Math.abs(d), 22 * dt); }
+  FD.cam += ((FD.x + 16 - FVW / 2) - FD.cam) * Math.min(1, dt * 4); FD.cam = Math.max(0, Math.min(FW - FVW, FD.cam));
+  const x = $('fieldCv').getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, FVW, FVH);
+  epSky(x, f.sky[0], f.sky[1]);
+  x.save(); x.translate(-Math.round(FD.cam), 0);
+  // 먼 배경 (조금 느리게)
+  if (f.sea) { epR(x, '#3c9be0', FD.cam * 0.5, 26, FW, 14); for (let i = 0; i < FW; i += 9) epR(x, '#ffffff', i + (Math.floor(now / 150) % 9), 27 + (i % 5), 3, 1); }
+  else for (let i = 0; i < FW; i += 40) { x.fillStyle = f.g2; x.beginPath(); x.arc(i + 20 + FD.cam * 0.4, FFLOOR + 6, 26, Math.PI, 0); x.fill(); }
+  epR(x, f.ground, 0, FFLOOR, FW, FVH - FFLOOR); epR(x, f.g2, 0, FFLOOR, FW, 1);
+  for (const [k, X] of f.props) fieldProp(x, k, X);
+  for (const o of FD.finds) { if (o.got) continue; const tw = (now + o.x * 37) % 1800 < 300; x.globalAlpha = tw ? 1 : 0.85; x.drawImage(item(o.k), Math.round(o.x), Math.round(o.y - ITEMS[o.k].length + (Math.floor(now / 500 + o.x) % 2))); x.globalAlpha = 1; if (tw) epR(x, '#ffffff', o.x + 6, o.y - 9, 1, 1); }
+  const fr = FD.friend; if (fr) { epItem(x, fr.k, fr.x, FFLOOR + 1, 16); if (Math.abs(FD.x + 16 - (fr.x + 8)) < 22 && now > FD.talkAt) { FD.talkAt = now + 4500; fieldSay(fr.name + ': ' + fr.lines[fr.said % fr.lines.length], 2600); fr.said++; if (fr.said === 1) { track('fieldFriend'); if (FD.reward) addLove(1); } } }
+  const walking = Math.abs(FD.tx - FD.x) > 0.5;
+  epChar(x, { eyes: 'happy', mouth: walking ? 'smile' : 'open', arms: walking ? (Math.floor(now / 180) % 2 ? 'upL' : 'upR') : 'down', blush: true }, FD.x, FFLOOR - 33 - (walking ? Math.floor(now / 180) % 2 : 0), 0.85);
+  if (f.snow) for (let i = 0; i < 24; i++) epR(x, '#ffffff', (i * 23 + now / 40) % FW, (i * 13 + now / 25) % FVH, 1, 1);
+  x.restore();
+  for (const o of FD.finds) if (!o.got && Math.abs(FD.x + 16 - (o.x + 4)) < 9) fieldGet(o);
+  $('fieldHud').textContent = '주운 것 ' + FD.got.length + ' / ' + FD.finds.length + (FD.reward ? '' : ' · 오늘 보상은 다 받았어');
+  if (FD.got.length >= FD.finds.length && !FD.allAt) { FD.allAt = now; fieldSay('다 주웠다!! 이제 집에 갈까?', 2600); }
+  requestAnimationFrame(fieldLoop);
+}
+// ---------- 업적 ----------
+{
+  const A = (id, name, desc, key, n, coin) => ({ id, name, desc, test: () => st(key) >= n, prog: () => Math.min(n, st(key)) + ' / ' + n, coin });
+  for (const a of [A('episode1', '추억 한 장면', '에피소드 처음 보기', 'episode', 1, 20), A('episode5', '에피소드 수집가', '에피소드 5번 보기', 'episode', 5, 60), A('outing1', '첫 나들이', '나들이 가기', 'outing', 1, 15), A('outing30', '나들이 대장', '나들이 30번', 'outing', 30, 100), A('fieldFind50', '줍줍 장인', '나들이에서 50개 줍기', 'fieldFind', 50, 80), A('fieldFriend5', '마당발', '나들이 친구 5번 만나기', 'fieldFriend', 5, 50)])
+    if (!ACHS.some(x => x.id === a.id)) ACHS.push(a);
+}
 
 
 // ---------- 시작 ----------
